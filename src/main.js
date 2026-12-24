@@ -534,8 +534,54 @@ rawInput.addEventListener('input', () => {
   setSequence(rawInput.value, { render: false })
 })
 
-// Leave pointer selection to the browser so non-editable IDS glyphs can be
-// selected atomically alongside ordinary text.
+// Keep native pointer selection for drags. A completed tap on a glyph is
+// handled on click instead, so it can place the caret without breaking
+// atomic glyph selection during a drag gesture.
+let pointerGesture = null
+
+renderInput.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return
+  pointerGesture = {
+    pointerId: event.pointerId,
+    startX: event.clientX,
+    startY: event.clientY,
+    moved: false,
+    ended: false
+  }
+})
+
+document.addEventListener('pointermove', event => {
+  if (!pointerGesture || pointerGesture.pointerId !== event.pointerId) return
+  if (Math.hypot(event.clientX - pointerGesture.startX, event.clientY - pointerGesture.startY) > 4) {
+    pointerGesture.moved = true
+  }
+})
+
+document.addEventListener('pointerup', event => {
+  if (pointerGesture && pointerGesture.pointerId === event.pointerId) {
+    pointerGesture.ended = true
+  }
+})
+
+document.addEventListener('pointercancel', event => {
+  if (pointerGesture && pointerGesture.pointerId === event.pointerId) {
+    pointerGesture = null
+  }
+})
+
+renderInput.addEventListener('click', event => {
+  const gesture = pointerGesture
+  pointerGesture = null
+  if (!gesture || !gesture.ended || gesture.moved || event.detail === 0) return
+
+  const target = event.target instanceof Element ? event.target : event.target?.parentElement
+  const glyph = target?.closest?.('[data-ids-glyph]')
+  if (!glyph) return
+
+  // Use the horizontal half of the glyph as the logical caret boundary.
+  event.preventDefault()
+  placeCaretAtGlyphSide(glyph, event.clientX)
+})
 
 renderInput.addEventListener('copy', event => handleEditorCopy(event, false))
 renderInput.addEventListener('cut', event => handleEditorCopy(event, true))
