@@ -50,3 +50,7 @@ test('renders IDS with two different components without requiring a Unicode char
 test('keeps a zi.tools variant identifier attached to its component', () => {
   assert.deepEqual(compact(scanIdsText('⿰令H刂')), [['glyph', '⿰令H刂']])
 })
+
+test('keeps the IDS unknown-component marker as a valid operand', () => {
+  assert.deepEqual(compact(scanIdsText('⿰木？')), [['glyph', '⿰木？']])
+})
