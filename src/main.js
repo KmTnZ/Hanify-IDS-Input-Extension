@@ -71,7 +71,8 @@ function rawFromEditor() {
       return
     }
     if (node.tagName === 'BR') {
-      value += '\\n'
+      // Browsers may insert BR as an empty-editor caret placeholder.
+      // Real line breaks are inserted as text nodes by insertPlainText().
       return
     }
     for (const child of node.childNodes) walk(child)
