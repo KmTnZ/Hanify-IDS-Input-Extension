@@ -224,6 +224,7 @@ function makeGlyph(svgText, expression) {
 
   const wrapper = document.createElement('span')
   wrapper.className = 'glyph'
+  wrapper.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;line-height:1;white-space:nowrap;user-select:all'
   wrapper.contentEditable = 'false'
   wrapper.dataset.idsGlyph = 'true'
   wrapper.dataset.raw = expression
