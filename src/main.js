@@ -710,17 +710,82 @@ sizeRange.addEventListener('input', () => {
 })
 
 function downloadEditorPng() {
-  const width = Math.max(1, renderInput.scrollWidth)
-  const height = Math.max(1, renderInput.scrollHeight)
   const style = getComputedStyle(renderInput)
-  const markup = renderInput.innerHTML
-  const html = '<div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;width:' + width + 'px;min-height:' + height + 'px;padding:0;color:#111;background:#fff;font-family:' + style.fontFamily + ';font-size:' + style.fontSize + ';line-height:' + style.lineHeight + ';white-space:pre-wrap;overflow-wrap:anywhere">' + markup + '</div>'
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="' + width + '" height="' + height + '"><foreignObject width="100%" height="100%">' + html + '</foreignObject></svg>'
+  const box = renderInput.getBoundingClientRect()
+  const availableWidth = Math.max(1, renderInput.clientWidth)
+  const range = document.createRange()
+  range.selectNodeContents(renderInput)
+  const rects = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0)
+
+  if (!rects.length) {
+    setStatus('Nothing to export')
+    return
+  }
+
+  const top = Math.min(...rects.map(rect => rect.top))
+  const bottom = Math.max(...rects.map(rect => rect.bottom))
+  const left = Math.min(...rects.map(rect => rect.left))
+  const right = Math.max(...rects.map(rect => rect.right))
+  const lineTops = []
+  for (const rect of rects) {
+    if (!lineTops.some(value => Math.abs(value - rect.top) < 1)) lineTops.push(rect.top)
+  }
+
+  // Keep the editor's full width when content wraps or reaches the line edge.
+  // Otherwise crop tightly to the actual visible content bounds.
+  const fillsLine = lineTops.length > 1 || right >= box.left + availableWidth - 1
+  const cropLeft = fillsLine ? box.left : left
+  const cropRight = fillsLine ? box.left + availableWidth : right
+  const cropTop = top
+  const cropBottom = bottom
+  const width = Math.max(1, Math.ceil(cropRight - cropLeft))
+  const height = Math.max(1, Math.ceil(cropBottom - cropTop))
+
+  const clone = renderInput.cloneNode(true)
+  const copyComputedStyles = (source, target) => {
+    if (source.nodeType !== Node.ELEMENT_NODE || target.nodeType !== Node.ELEMENT_NODE) return
+    const computed = getComputedStyle(source)
+    const declarations = [
+      'display', 'position', 'box-sizing', 'width', 'height', 'min-width', 'min-height',
+      'margin', 'padding', 'border', 'vertical-align', 'font-family', 'font-size',
+      'font-weight', 'font-style', 'line-height', 'letter-spacing', 'white-space',
+      'overflow-wrap', 'word-break', 'text-align', 'color', 'background-color',
+      'align-items', 'justify-content', 'flex', 'flex-shrink'
+    ]
+    for (const property of declarations) {
+      target.style.setProperty(property, computed.getPropertyValue(property))
+    }
+    target.style.setProperty('overflow', 'visible')
+    target.style.setProperty('outline', 'none')
+    target.style.setProperty('border', '0')
+    target.style.setProperty('background', 'transparent')
+    const sourceChildren = [...source.children]
+    const targetChildren = [...target.children]
+    sourceChildren.forEach((child, index) => {
+      if (targetChildren[index]) copyComputedStyles(child, targetChildren[index])
+    })
+  }
+  copyComputedStyles(renderInput, clone)
+  clone.style.setProperty('display', 'block')
+  clone.style.setProperty('box-sizing', 'border-box')
+  clone.style.setProperty('width', availableWidth + 'px')
+  clone.style.setProperty('height', height + 'px')
+  clone.style.setProperty('min-height', '0')
+  clone.style.setProperty('padding', '0')
+  clone.style.setProperty('margin', '0')
+  clone.style.setProperty('overflow', 'visible')
+  clone.style.setProperty('white-space', 'pre-wrap')
+  clone.style.setProperty('color', '#111')
+  clone.style.setProperty('background', '#fff')
+
+  const markup = new XMLSerializer().serializeToString(clone)
+  const html = '<div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;width:' + width + 'px;height:' + height + 'px;overflow:hidden;background:#fff;font-family:' + style.fontFamily + ';font-size:' + style.fontSize + ';line-height:' + style.lineHeight + '"><div style="transform:translate(' + (-cropLeft + box.left) + 'px,' + (-cropTop + box.top) + 'px);transform-origin:top left;width:' + availableWidth + 'px">' + markup + '</div></div>'
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="' + width + '" height="' + height + '"><foreignObject width="' + width + '" height="' + height + '">' + html + '</foreignObject></svg>'
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }))
   const image = new Image()
   image.onload = () => {
-    const canvas = document.createElement('canvas')
     const scale = 2
+    const canvas = document.createElement('canvas')
     canvas.width = width * scale
     canvas.height = height * scale
     const context = canvas.getContext('2d')
@@ -749,13 +814,23 @@ function downloadEditorPng() {
   image.src = url
 }
 
-$('#download').addEventListener('click', async () => {
-  if (mode === 'raw') await renderRichText()
+async function exportCurrentInputPng() {
+  if (mode === 'raw') {
+    sequence = rawInput.value
+    syncAddress()
+    await renderRichText()
+  }
+  await document.fonts.ready
   const wasHidden = renderPanel.hidden
   if (wasHidden) renderPanel.hidden = false
-  downloadEditorPng()
-  if (wasHidden) renderPanel.hidden = true
-})
+  // Wait one frame so layout and glyph bounds are current before measuring.
+  requestAnimationFrame(() => {
+    downloadEditorPng()
+    if (wasHidden) renderPanel.hidden = true
+  })
+}
+
+$('#download').addEventListener('click', exportCurrentInputPng)
 
 rawInput.value = sequence
 renderInput.textContent = sequence
