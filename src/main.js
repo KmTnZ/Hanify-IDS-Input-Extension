@@ -15,7 +15,7 @@ const rawPanel = $('#raw-panel')
 const renderPanel = $('#render-panel')
 const rawInput = $('#raw-input')
 const renderInput = $('#render-input')
-const status = $('#status')
+const status = null
 const rawMode = $('#raw-mode')
 const renderMode = $('#render-mode')
 const fontSelect = $('#font')
@@ -48,7 +48,7 @@ function applyEditorTypography() {
 }
 
 function setStatus(message) {
-  status.textContent = message
+  // Status bar removed; keep internal status updates harmless.
 }
 
 function syncAddress() {
@@ -58,7 +58,43 @@ function syncAddress() {
   history.replaceState(null, '', url)
 }
 
+function normalizeEditorDom() {
+  // Mobile contenteditable engines may wrap the remaining text in block
+  // elements or leave placeholder BR nodes after deletion. Neither represents
+  // a logical newline in this editor: explicit newlines are text nodes.
+  for (const br of renderInput.querySelectorAll('br')) br.remove()
+  const blocks = [...renderInput.querySelectorAll('div, p')]
+  for (const block of blocks) {
+    if (!block.isConnected || block === renderInput) continue
+    block.replaceWith(...block.childNodes)
+  }
+  renderInput.normalize()
+}
+
 function rawFromEditor() {
+  let value = ''
+  const walk = node => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      value += node.nodeValue || ''
+      return
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return
+    if (node.matches?.('[data-ids-glyph]')) {
+      value += node.getAttribute('data-raw') || ''
+      return
+    }
+    if (node.tagName === 'BR') {
+      // Browsers may insert BR as an empty-editor caret placeholder.
+      // Real line breaks are inserted as text nodes by insertPlainText().
+      return
+    }
+    for (const child of node.childNodes) walk(child)
+  }
+  for (const child of renderInput.childNodes) walk(child)
+  return value
+}
+
+function rawFromFragment(root) {
   let value = ''
   const walk = node => {
     if (node.nodeType === Node.TEXT_NODE) {
@@ -76,13 +112,61 @@ function rawFromEditor() {
     }
     for (const child of node.childNodes) walk(child)
   }
-  for (const child of renderInput.childNodes) walk(child)
+  for (const child of root.childNodes) walk(child)
   return value
+}
+
+function selectedRawText() {
+  const selection = window.getSelection()
+  if (!selection?.rangeCount || selection.isCollapsed) return ''
+  return rawFromFragment(selection.getRangeAt(0).cloneContents())
+}
+
+function deleteEditorSelection(range) {
+  range.deleteContents()
+  const caret = selectionOffset(renderInput)
+  normalizeEditorDom()
+  restoreSelection(renderInput, caret)
+  setSequence(rawFromEditor(), { caret })
+}
+
+function handleEditorCopy(event, cut = false) {
+  const selection = window.getSelection()
+  if (!selection?.rangeCount || selection.isCollapsed) return
+  const range = selection.getRangeAt(0).cloneRange()
+  if (!renderInput.contains(range.commonAncestorContainer)) return
+
+  const raw = rawFromFragment(range.cloneContents())
+  if (!raw) return
+
+  // Prefer the synchronous clipboard payload supplied by the browser.
+  // Do not cancel the native copy unless writing the IDS text succeeded.
+  if (event.clipboardData) {
+    try {
+      event.clipboardData.setData('text/plain', raw)
+      event.preventDefault()
+      if (cut) deleteEditorSelection(range)
+      return
+    } catch (error) {
+      console.warn('[Hanify IDS clipboard]', error)
+    }
+  }
+
+  // Some mobile browser/context-menu paths expose no clipboardData.
+  // Fall back to the async Clipboard API, and only cut after it succeeds.
+  if (navigator.clipboard?.writeText) {
+    event.preventDefault()
+    navigator.clipboard.writeText(raw).then(() => {
+      if (cut) deleteEditorSelection(range)
+    }).catch(error => {
+      console.warn('[Hanify IDS clipboard]', error)
+    })
+  }
 }
 
 function selectionOffset(root) {
   const selection = window.getSelection()
-  if (!selection || !selection.rangeCount || !root.contains(selection.anchorNode)) return null
+  if (!selection || !selection.rangeCount || (selection.anchorNode !== root && !root.contains(selection.anchorNode))) return null
   const target = selection.anchorNode
   const targetOffset = selection.anchorOffset
   let total = 0
@@ -185,12 +269,12 @@ function makeGlyph(svgText, expression) {
   const parsedSvg = new DOMParser().parseFromString(svgText, 'image/svg+xml')
   const source = parsedSvg.documentElement
   if (source.localName !== 'svg' || parsedSvg.querySelector('parsererror')) {
-    throw new Error('字形 SVG 生成结果无效')
+    throw new Error('Invalid glyph SVG output')
   }
 
   const wrapper = document.createElement('span')
   wrapper.className = 'glyph'
-  wrapper.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.12em;line-height:1;width:1em;height:1em;white-space:nowrap;user-select:all;flex:none'
+  wrapper.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.12em;line-height:1;width:1em;height:1em;white-space:nowrap;user-select:all;-webkit-user-select:all;flex:none'
   wrapper.contentEditable = 'false'
   wrapper.dataset.idsGlyph = 'true'
   wrapper.dataset.raw = expression
@@ -215,7 +299,7 @@ async function renderRichText(caret = null) {
   const expressions = tokens.filter(token => token.type === 'glyph')
   if (!sequence) {
     renderInput.replaceChildren()
-    setStatus('在这里输入文字或 IDS…')
+    setStatus('Enter text or IDS…')
     return
   }
 
@@ -243,13 +327,13 @@ async function renderRichText(caret = null) {
     renderInput.replaceChildren(fragment)
     restoreSelection(renderInput, caret)
     setStatus(missing
-      ? '已渲染 ' + expressions.length + ' 个字形，' + missing + ' 个部件缺少轮廓数据'
+      ? 'Rendered ' + expressions.length + ' glyphs; ' + missing + ' components have no outline data'
       : expressions.length
-        ? '已渲染 ' + expressions.length + ' 个 IDS 字形'
-        : '文字已保留；尚无完整合法 IDS')
+        ? 'Rendered ' + expressions.length + ' IDS glyphs'
+        : 'Text preserved; no complete valid IDS found')
   } catch (error) {
     if (current === revision) {
-      setStatus('渲染失败：' + (error?.message || String(error)))
+      setStatus('Render failed: ' + (error?.message || String(error)))
       console.error('[Hanify IDS render]', error)
     }
   }
@@ -260,11 +344,52 @@ function scheduleRender(caret = null) {
   renderTimer = setTimeout(() => renderRichText(caret), 0)
 }
 
+function editorGlyphSignature() {
+  const signature = []
+  let offset = 0
+
+  const visit = node => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      offset += node.nodeValue?.length || 0
+      return
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return
+    if (node.matches?.('[data-ids-glyph]')) {
+      const raw = node.getAttribute('data-raw') || ''
+      signature.push([offset, raw])
+      offset += raw.length
+      return
+    }
+    if (node.tagName === 'BR') return
+    for (const child of node.childNodes) visit(child)
+  }
+
+  for (const child of renderInput.childNodes) visit(child)
+  return signature
+}
+
+function expectedGlyphSignature(value) {
+  const signature = []
+  let offset = 0
+  for (const token of scanIdsText(value)) {
+    if (token.type === 'glyph') signature.push([offset, token.value])
+    offset += token.value.length
+  }
+  return signature
+}
+
+function sameGlyphSignature(left, right) {
+  return left.length === right.length && left.every((item, index) =>
+    item[0] === right[index][0] && item[1] === right[index][1]
+  )
+}
+
 function setSequence(value, { render = true, caret = null } = {}) {
+  const glyphsChanged = !sameGlyphSignature(editorGlyphSignature(), expectedGlyphSignature(value))
   sequence = value
   rawInput.value = value
   syncAddress()
-  if (render && mode === 'render') scheduleRender(caret)
+  if (render && mode === 'render' && glyphsChanged) scheduleRender(caret)
 }
 
 function setMode(next) {
@@ -300,6 +425,21 @@ function insertPlainText(text) {
   selection.addRange(range)
 }
 
+function placeCaretAtGlyphSide(glyph, clientX) {
+  if (!glyph || !renderInput.contains(glyph)) return false
+  const rect = glyph.getBoundingClientRect()
+  const placeAfter = clientX >= rect.left + rect.width / 2
+  renderInput.focus({ preventScroll: true })
+  const range = document.createRange()
+  if (placeAfter) range.setStartAfter(glyph)
+  else range.setStartBefore(glyph)
+  range.collapse(true)
+  const selection = window.getSelection()
+  selection?.removeAllRanges()
+  selection?.addRange(range)
+  return true
+}
+
 function adjacentGlyph(direction) {
   const selection = window.getSelection()
   if (!selection?.rangeCount || !selection.isCollapsed) return null
@@ -323,11 +463,70 @@ function adjacentGlyph(direction) {
   return child?.nodeType === Node.ELEMENT_NODE && child.matches('[data-ids-glyph]') ? child : null
 }
 
+function logicalOffsetBeforeNode(targetNode) {
+  let total = 0
+  let found = false
+
+  const visit = node => {
+    if (node === targetNode) {
+      found = true
+      return
+    }
+    if (node.nodeType === Node.TEXT_NODE) {
+      total += node.nodeValue?.length || 0
+      return
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return
+    if (node.matches?.('[data-ids-glyph]')) {
+      total += (node.getAttribute('data-raw') || '').length
+      return
+    }
+    if (node.tagName === 'BR') return
+    for (const child of node.childNodes) {
+      visit(child)
+      if (found) return
+    }
+  }
+
+  visit(renderInput)
+  return found ? total : null
+}
+
 function removeGlyph(node) {
   if (!node) return false
+  const caret = logicalOffsetBeforeNode(node)
   node.remove()
-  const value = rawFromEditor()
-  setSequence(value, { caret: selectionOffset(renderInput) })
+  // Removing a non-editable glyph can leave the browser selection anchored
+  // to a detached node. Restore it directly without rebuilding the editor.
+  restoreSelection(renderInput, caret)
+  setSequence(rawFromEditor(), { caret })
+  return true
+}
+
+function removeFinalInterGlyphCharacter(direction) {
+  const selection = window.getSelection()
+  if (!selection?.rangeCount || !selection.isCollapsed) return false
+
+  const range = selection.getRangeAt(0)
+  const node = range.startContainer
+  const offset = range.startOffset
+  if (node.nodeType !== Node.TEXT_NODE || (node.nodeValue || '').length !== 1) return false
+  if ((direction < 0 && offset !== 1) || (direction > 0 && offset !== 0)) return false
+
+  const previous = node.previousSibling
+  const next = node.nextSibling
+  const isGlyph = sibling => sibling?.nodeType === Node.ELEMENT_NODE &&
+    sibling.matches?.('[data-ids-glyph]')
+  if (!isGlyph(previous) || !isGlyph(next)) return false
+
+  // Android contenteditable may turn the final character between two
+  // non-editable inline glyphs into a paragraph boundary when native deletion
+  // runs. Remove that one-character text node ourselves instead.
+  const caret = logicalOffsetBeforeNode(node)
+  node.remove()
+  normalizeEditorDom()
+  restoreSelection(renderInput, caret)
+  setSequence(rawFromEditor(), { caret })
   return true
 }
 
@@ -335,9 +534,28 @@ rawInput.addEventListener('input', () => {
   setSequence(rawInput.value, { render: false })
 })
 
+// Place the caret on the tapped side of a glyph, but preserve drag selections.
+renderInput.addEventListener('click', event => {
+  const selection = window.getSelection()
+  if (selection && !selection.isCollapsed) return
+  const target = event.target instanceof Element ? event.target : event.target?.parentElement
+  const glyph = target?.closest?.('[data-ids-glyph]')
+  if (!glyph) return
+  event.preventDefault()
+  placeCaretAtGlyphSide(glyph, event.clientX)
+})
+
+// Leave pointer selection to the browser so non-editable IDS glyphs can be
+// selected atomically alongside ordinary text.
+
+renderInput.addEventListener('copy', event => handleEditorCopy(event, false))
+renderInput.addEventListener('cut', event => handleEditorCopy(event, true))
+
 renderInput.addEventListener('input', () => {
   if (composing) return
   const caret = selectionOffset(renderInput)
+  normalizeEditorDom()
+  restoreSelection(renderInput, caret)
   setSequence(rawFromEditor(), { caret })
 })
 
@@ -345,6 +563,8 @@ renderInput.addEventListener('compositionstart', () => { composing = true })
 renderInput.addEventListener('compositionend', () => {
   composing = false
   const caret = selectionOffset(renderInput)
+  normalizeEditorDom()
+  restoreSelection(renderInput, caret)
   setSequence(rawFromEditor(), { caret })
 })
 
@@ -353,6 +573,8 @@ renderInput.addEventListener('paste', event => {
   const text = event.clipboardData?.getData('text/plain') || ''
   insertPlainText(text)
   const caret = selectionOffset(renderInput)
+  normalizeEditorDom()
+  restoreSelection(renderInput, caret)
   setSequence(rawFromEditor(), { caret })
 })
 
@@ -368,12 +590,20 @@ renderInput.addEventListener('beforeinput', event => {
   }
 
   if (event.inputType === 'deleteContentBackward') {
+    if (removeFinalInterGlyphCharacter(-1)) {
+      event.preventDefault()
+      return
+    }
     const glyph = adjacentGlyph(-1)
     if (glyph) {
       event.preventDefault()
       removeGlyph(glyph)
     }
   } else if (event.inputType === 'deleteContentForward') {
+    if (removeFinalInterGlyphCharacter(1)) {
+      event.preventDefault()
+      return
+    }
     const glyph = adjacentGlyph(1)
     if (glyph) {
       event.preventDefault()
@@ -444,7 +674,7 @@ function downloadEditorPng() {
     URL.revokeObjectURL(url)
     canvas.toBlob(blob => {
       if (!blob) {
-        setStatus('PNG 导出失败')
+        setStatus('PNG export failed')
         return
       }
       const fileUrl = URL.createObjectURL(blob)
@@ -453,12 +683,12 @@ function downloadEditorPng() {
       link.download = 'hanify-input.png'
       link.click()
       setTimeout(() => URL.revokeObjectURL(fileUrl), 1000)
-      setStatus('已导出输入区域 PNG')
+      setStatus('Input area exported as PNG')
     }, 'image/png')
   }
   image.onerror = () => {
     URL.revokeObjectURL(url)
-    setStatus('PNG 导出失败：浏览器无法绘制输入区域')
+    setStatus('PNG export failed: the browser could not render the input area')
   }
   image.src = url
 }
