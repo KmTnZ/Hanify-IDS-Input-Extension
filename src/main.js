@@ -790,12 +790,23 @@ function downloadEditorPng() {
   clone.style.setProperty('margin', '0')
   clone.style.setProperty('overflow', 'visible')
   clone.style.setProperty('white-space', 'pre-wrap')
-  clone.style.setProperty('background', '#fff')
+  // PNG export is theme-independent: all glyphs and text are solid black.
+  clone.style.setProperty('color', '#000')
+  clone.style.setProperty('background', 'transparent')
+  for (const svg of clone.querySelectorAll('[data-ids-glyph] svg')) {
+    svg.style.setProperty('color', '#000')
+    for (const shape of svg.querySelectorAll('path, rect, circle, ellipse, polygon, polyline')) {
+      const fill = shape.getAttribute('fill')
+      if (fill !== 'none') shape.setAttribute('fill', '#000')
+      const stroke = shape.getAttribute('stroke')
+      if (stroke && stroke !== 'none') shape.setAttribute('stroke', '#000')
+    }
+  }
 
   // Render the cloned DOM directly with html2canvas. This avoids SVG
   // foreignObject image decoding, which can fail on Android Chromium.
   const exportRoot = document.createElement('div')
-  exportRoot.style.cssText = 'position:fixed;left:-100000px;top:0;z-index:-1;overflow:hidden;width:' + width + 'px;height:' + height + 'px;background:#fff;pointer-events:none'
+  exportRoot.style.cssText = 'position:fixed;left:-100000px;top:0;z-index:-1;overflow:hidden;width:' + width + 'px;height:' + height + 'px;background:transparent;pointer-events:none'
   const content = document.createElement('div')
   content.style.cssText = 'position:absolute;left:' + (box.left - cropLeft) + 'px;top:' + (box.top - cropTop) + 'px;width:' + availableWidth + 'px;height:' + height + 'px;overflow:visible'
   content.append(clone)
@@ -803,7 +814,7 @@ function downloadEditorPng() {
   document.body.append(exportRoot)
 
   html2canvas(exportRoot, {
-    backgroundColor: '#fff',
+    backgroundColor: null,
     scale: 2,
     width,
     height,
