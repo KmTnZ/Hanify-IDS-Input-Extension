@@ -21,6 +21,13 @@ const renderMode = $('#render-mode')
 const fontSelect = $('#font')
 const sizeInput = $('#font-size')
 
+const EDITOR_FONTS = {
+  sans: '"Noto Sans SC", sans-serif',
+  serif: '"Noto Serif SC", serif',
+  fangsong: '"Zhuque Fangsong", serif',
+  regular: '"AR PL KaitiM GB", serif'
+}
+
 let mode = 'render'
 let sequence = new URLSearchParams(location.search).get('ids') || ''
 let fontStyle = fontSelect.value
@@ -29,6 +36,16 @@ let renderer = null
 let revision = 0
 let composing = false
 let renderTimer = 0
+
+function applyEditorTypography() {
+  const family = EDITOR_FONTS[fontStyle] || EDITOR_FONTS.sans
+  document.documentElement.style.setProperty('--editor-font-family', family)
+  document.documentElement.style.setProperty('--editor-font-size', fontSize + 'px')
+  rawInput.style.fontFamily = family
+  renderInput.style.fontFamily = family
+  rawInput.style.fontSize = fontSize + 'px'
+  renderInput.style.fontSize = fontSize + 'px'
+}
 
 function setStatus(message) {
   status.textContent = message
@@ -173,7 +190,7 @@ function makeGlyph(svgText, expression) {
 
   const wrapper = document.createElement('span')
   wrapper.className = 'glyph'
-  wrapper.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;line-height:1;white-space:nowrap;user-select:all'
+  wrapper.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.12em;line-height:1;width:1em;height:1em;white-space:nowrap;user-select:all;flex:none'
   wrapper.contentEditable = 'false'
   wrapper.dataset.idsGlyph = 'true'
   wrapper.dataset.raw = expression
@@ -181,10 +198,12 @@ function makeGlyph(svgText, expression) {
   wrapper.setAttribute('aria-label', expression)
 
   const svg = document.importNode(source, true)
-  svg.setAttribute('width', String(fontSize))
-  svg.setAttribute('height', String(fontSize))
-  svg.style.width = fontSize + 'px'
-  svg.style.height = fontSize + 'px'
+  svg.setAttribute('width', '1000')
+  svg.setAttribute('height', '1000')
+  svg.style.width = '1em'
+  svg.style.height = '1em'
+  svg.style.display = 'block'
+  svg.style.flex = 'none'
   wrapper.append(svg)
   return wrapper
 }
@@ -213,7 +232,7 @@ async function renderRichText(caret = null) {
       if (current !== revision) return
       if (drawing.missing?.length) missing += drawing.missing.length
       const svgText = drawingSvg(drawing, {
-        size: fontSize,
+        size: 1000,
         ink: '#111111',
         background: null
       })
@@ -393,12 +412,14 @@ renderMode.addEventListener('click', () => setMode('render'))
 fontSelect.addEventListener('change', () => {
   fontStyle = fontSelect.value
   renderer = null
+  applyEditorTypography()
   scheduleRender(selectionOffset(renderInput))
 })
 
 sizeInput.addEventListener('change', () => {
   fontSize = Math.max(16, Math.min(512, Number(sizeInput.value) || 128))
   sizeInput.value = String(fontSize)
+  applyEditorTypography()
   scheduleRender(selectionOffset(renderInput))
 })
 
@@ -452,4 +473,5 @@ $('#download').addEventListener('click', async () => {
 
 rawInput.value = sequence
 renderInput.textContent = sequence
+applyEditorTypography()
 setMode('render')
