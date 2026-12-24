@@ -1,4 +1,4 @@
-import { parse, descriptionEnd, readingOf, OPERATORS, leaves, isCustom } from 'ids-input'
+import { parse, descriptionEnd, readingOf, OPERATORS, leaves, isCustom, UNKNOWN } from 'ids-input'
 
 const OPERATOR_SET = new Set(OPERATORS.map(([operator]) => operator))
 
