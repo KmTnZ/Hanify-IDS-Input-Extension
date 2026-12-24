@@ -308,6 +308,7 @@ async function renderRichText(caret = null) {
   try {
     let missing = 0
     const draw = expressions.length ? getRenderer() : null
+    const glyphInk = getComputedStyle(renderInput).color
     for (const token of tokens) {
       if (current !== revision) return
       if (token.type === 'text') {
@@ -319,7 +320,7 @@ async function renderRichText(caret = null) {
       if (drawing.missing?.length) missing += drawing.missing.length
       const svgText = drawingSvg(drawing, {
         size: 1000,
-        ink: '#111111',
+        ink: glyphInk,
         background: null
       })
       fragment.append(makeGlyph(svgText, token.value))
@@ -789,7 +790,6 @@ function downloadEditorPng() {
   clone.style.setProperty('margin', '0')
   clone.style.setProperty('overflow', 'visible')
   clone.style.setProperty('white-space', 'pre-wrap')
-  clone.style.setProperty('color', '#111')
   clone.style.setProperty('background', '#fff')
 
   // Render the cloned DOM directly with html2canvas. This avoids SVG
