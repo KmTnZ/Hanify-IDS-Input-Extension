@@ -265,26 +265,6 @@ function getRenderer() {
   return renderer
 }
 
-function makeTofuGlyph(expression, index = 0) {
-  const wrapper = document.createElement('span')
-  wrapper.className = 'glyph glyph-pending'
-  wrapper.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.12em;line-height:1;width:1em;height:1em;white-space:nowrap;user-select:all;-webkit-user-select:all;flex:none'
-  wrapper.style.setProperty('--tofu-phase', String(index % 6))
-  wrapper.contentEditable = 'false'
-  wrapper.dataset.idsGlyph = 'true'
-  wrapper.dataset.raw = expression
-  wrapper.setAttribute('role', 'img')
-  wrapper.setAttribute('aria-label', expression + ' (rendering)')
-  wrapper.setAttribute('aria-busy', 'true')
-  for (const character of ['□', '▯', '▢', '◻', '▫', '▭']) {
-    const frame = document.createElement('span')
-    frame.className = 'tofu-frame'
-    frame.textContent = character
-    wrapper.append(frame)
-  }
-  return wrapper
-}
-
 function makeGlyph(svgText, expression) {
   const parsedSvg = new DOMParser().parseFromString(svgText, 'image/svg+xml')
   const source = parsedSvg.documentElement
@@ -316,98 +296,52 @@ async function renderRichText(caret = null) {
   const current = ++revision
   const tokens = scanIdsText(sequence)
   const fragment = document.createDocumentFragment()
-  const pending = []
   const expressions = tokens.filter(token => token.type === 'glyph')
-
   if (!sequence) {
     renderInput.replaceChildren()
     setStatus('Enter text or IDS…')
     return
   }
 
-  let glyphIndex = 0
-  for (const token of tokens) {
-    if (token.type === 'text') {
-      fragment.append(document.createTextNode(token.value))
-      continue
-    }
-    const placeholder = makeTofuGlyph(token.value, glyphIndex++)
-    pending.push({ expression: token.value, placeholder })
-    fragment.append(placeholder)
-  }
-
-  if (current !== revision) return
-  renderInput.replaceChildren(fragment)
-  restoreSelection(renderInput, caret)
-
-  if (!pending.length) {
-    setStatus('Text preserved; no complete valid IDS found')
-    return
-  }
-
-  let draw
   try {
-    draw = getRenderer()
-  } catch (error) {
-    for (const item of pending) {
-      item.placeholder.classList.remove('glyph-pending')
-      item.placeholder.classList.add('glyph-failed')
-      item.placeholder.removeAttribute('aria-busy')
-      item.placeholder.setAttribute('aria-label', item.expression + ' (render unavailable)')
-    }
-    if (current === revision) {
-      setStatus('Render failed: ' + (error?.message || String(error)))
-      console.error('[Hanify IDS render]', error)
-    }
-    return
-  }
-
-  let missing = 0
-  let failed = 0
-  for (const item of pending) {
-    if (current !== revision) return
-    const { expression, placeholder } = item
-    if (!placeholder.isConnected || !renderInput.contains(placeholder)) continue
-
-    try {
-      const drawing = await draw(expression)
+    let missing = 0
+    const draw = expressions.length ? getRenderer() : null
+    for (const token of tokens) {
       if (current !== revision) return
-      if (!placeholder.isConnected || !renderInput.contains(placeholder)) continue
+      if (token.type === 'text') {
+        fragment.append(document.createTextNode(token.value))
+        continue
+      }
+      const drawing = await draw(token.value)
+      if (current !== revision) return
       if (drawing.missing?.length) missing += drawing.missing.length
       const svgText = drawingSvg(drawing, {
         size: 1000,
         ink: '#111111',
         background: null
       })
-      const glyph = makeGlyph(svgText, expression)
-      const caretPosition = selectionOffset(renderInput)
-      placeholder.replaceWith(glyph)
-      if (caretPosition !== null) restoreSelection(renderInput, caretPosition)
-    } catch (error) {
-      if (current !== revision) return
-      failed += 1
-      placeholder.classList.remove('glyph-pending')
-      placeholder.classList.add('glyph-failed')
-      placeholder.removeAttribute('aria-busy')
-      placeholder.setAttribute('aria-label', expression + ' (render unavailable)')
-      console.error('[Hanify IDS glyph]', expression, error)
+      fragment.append(makeGlyph(svgText, token.value))
+    }
+
+    if (current !== revision) return
+    renderInput.replaceChildren(fragment)
+    restoreSelection(renderInput, caret)
+    setStatus(missing
+      ? 'Rendered ' + expressions.length + ' glyphs; ' + missing + ' components have no outline data'
+      : expressions.length
+        ? 'Rendered ' + expressions.length + ' IDS glyphs'
+        : 'Text preserved; no complete valid IDS found')
+  } catch (error) {
+    if (current === revision) {
+      setStatus('Render failed: ' + (error?.message || String(error)))
+      console.error('[Hanify IDS render]', error)
     }
   }
-
-  if (current !== revision) return
-  setStatus(failed
-    ? 'Rendered ' + (expressions.length - failed) + ' of ' + expressions.length + ' IDS glyphs; ' + failed + ' unavailable'
-    : missing
-      ? 'Rendered ' + expressions.length + ' glyphs; ' + missing + ' components have no outline data'
-      : 'Rendered ' + expressions.length + ' IDS glyphs')
 }
 
 function scheduleRender(caret = null) {
   clearTimeout(renderTimer)
-  renderTimer = 0
-  // Scan and insert loading glyphs in the same input/change event.
-  // renderRichText replaces recognized IDS with tofu before its first await.
-  renderRichText(caret)
+  renderTimer = setTimeout(() => renderRichText(caret), 0)
 }
 
 function editorGlyphSignature() {
