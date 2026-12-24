@@ -1,5 +1,5 @@
 import './style.css'
-import { parse, descriptionEnd, OPERATORS, leaves, isCustom } from 'ids-input'
+import { scanIdsText } from './ids-scanner.js'
 import { composerPreview, drawingSvg } from '@han-compose/composer'
 
 const COMPOSER_BASES = {
@@ -19,193 +19,6 @@ const rawMode = $('#raw-mode')
 const renderMode = $('#render-mode')
 const fontSelect = $('#font')
 const sizeInput = $('#font-size')
-const OPERATOR_SET = new Set(OPERATORS.map(([op]) => op))
-
-let mode = 'render'
-let sequence = new URLSearchParams(location.search).get('ids') || ''
-let fontStyle = fontSelect.value
-let fontSize = Number(sizeInput.value) || 128
-let renderer = null
-let revision = 0
-let composing = false
-let renderTimer = 0
-
-function setStatus(message) {
-  status.textContent = message
-}
-
-function syncAddress() {
-  const url = new URL(location.href)
-  if (sequence) url.searchParams.set('ids', sequence)
-  else url.searchParams.delete('ids')
-  history.replaceState(null, '', url)
-}
-
-function rawFromEditor() {
-  let value = ''
-  const walk = node => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      value += node.nodeValue || ''
-      return
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE) return
-    if (node.matches?.('[data-ids-glyph]')) {
-      value += node.getAttribute('data-raw') || ''
-      return
-    }
-    if (node.tagName === 'BR') {
-      value += '\n'
-      return
-    }
-    for (const child of node.childNodes) walk(child)
-  }
-  for (const child of renderInput.childNodes) walk(child)
-  return value
-}
-
-function selectionOffset(root) {
-  const selection = window.getSelection()
-  if (!selection || !selection.rangeCount || !root.contains(selection.anchorNode)) return null
-  const target = selection.anchorNode
-  const targetOffset = selection.anchorOffset
-  let total = 0
-  let found = false
-
-  const measure = node => {
-    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue?.length || 0
-    if (node.nodeType !== Node.ELEMENT_NODE) return 0
-    if (node.matches?.('[data-ids-glyph]')) return (node.getAttribute('data-raw') || '').length
-    let length = 0
-    for (const child of node.childNodes) length += measure(child)
-    return length
-  }
-
-  const visit = node => {
-    if (node === target) {
-      if (node.nodeType === Node.TEXT_NODE) total += Math.min(targetOffset, node.nodeValue?.length || 0)
-      else for (let i = 0; i < targetOffset; i++) total += measure(node.childNodes[i])
-      found = true
-      return
-    }
-    if (node.nodeType === Node.ELEMENT_NODE && node.matches?.('[data-ids-glyph]')) {
-      total += (node.getAttribute('data-raw') || '').length
-      return
-    }
-    if (node.nodeType === Node.TEXT_NODE) {
-      total += node.nodeValue?.length || 0
-      return
-    }
-    for (const child of node.childNodes || []) {
-      visit(child)
-      if (found) return
-    }
-  }
-
-  visit(root)
-  return found ? total : null
-}
-
-function restoreSelection(root, wanted) {
-  if (wanted == null) return
-  const selection = window.getSelection()
-  if (!selection) return
-  let remaining = wanted
-  let placed = false
-
-  const place = (node, offset) => {
-    const range = document.createRange()
-    range.setStart(node, offset)
-    range.collapse(true)
-    selection.removeAllRanges()
-    selection.addRange(range)
-    placed = true
-  }
-
-  const visit = node => {
-    if (node.nodeType === Node.ELEMENT_NODE && node.matches?.('[data-ids-glyph]')) {
-      const length = (node.getAttribute('data-raw') || '').length
-      if (remaining < length) {
-        const range = document.createRange()
-        range.setStartBefore(node)
-        range.collapse(true)
-        selection.removeAllRanges()
-        selection.addRange(range)
-        placed = true
-      } else remaining -= length
-      return
-    }
-    if (node.nodeType === Node.TEXT_NODE) {
-      const length = node.nodeValue?.length || 0
-      if (remaining <= length) place(node, remaining)
-      else remaining -= length
-      return
-    }
-    for (const child of node.childNodes || []) {
-      visit(child)
-      if (placed) return
-    }
-  }
-
-  visit(root)
-  if (!placed) {
-    const range = document.createRange()
-    range.selectNodeContents(root)
-    range.collapse(false)
-    selection.removeAllRanges()
-    selection.addRange(range)
-  }
-}
-function isAllowedOperandTree(tree) {
-  return leaves(tree).every(({ char }) => {
-    if (char == null) return false
-    if (isCustom(char)) return true
-    if (/\s/u.test(char)) return false
-    if (/^[A-Za-z0-9]$/u.test(char)) return false
-    if (/\p{P}/u.test(char)) return false
-    return true
-  })
-}
-
-function scanText(text) {
-  const chars = [...text]
-  const offsets = [0]
-  for (const char of chars) offsets.push(offsets[offsets.length - 1] + char.length)
-  const tokens = []
-  let plainStart = 0
-  let index = 0
-
-  while (index < chars.length) {
-    if (!OPERATOR_SET.has(chars[index])) {
-      index++
-      continue
-    }
-
-    const end = descriptionEnd(chars, index)
-    if (end <= index) {
-      index++
-      continue
-    }
-
-    const expression = chars.slice(index, end).join('')
-    const parsed = parse(expression)
-    const hasWhitespace = /\s/u.test(expression)
-    if (!parsed.problem && parsed.tree != null && !hasWhitespace && isAllowedOperandTree(parsed.tree)) {
-      const startOffset = offsets[index]
-      const endOffset = offsets[end]
-      if (startOffset > plainStart) {
-        tokens.push({ type: 'text', value: text.slice(plainStart, startOffset) })
-      }
-      tokens.push({ type: 'glyph', value: expression })
-      plainStart = endOffset
-      index = end
-    } else {
-      index++
-    }
-  }
-
-  if (plainStart < text.length) tokens.push({ type: 'text', value: text.slice(plainStart) })
-  return tokens
-}
 
 function getRenderer() {
   if (!renderer) {
@@ -242,7 +55,7 @@ function makeGlyph(svgText, expression) {
 
 async function renderRichText(caret = null) {
   const current = ++revision
-  const tokens = scanText(sequence)
+  const tokens = scanIdsText(sequence)
   const fragment = document.createDocumentFragment()
   const expressions = tokens.filter(token => token.type === 'glyph')
   if (!sequence) {
