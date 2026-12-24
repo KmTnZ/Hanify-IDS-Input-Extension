@@ -33,7 +33,7 @@ let composing = false
 function expressionsOf(text) {
   // A text field may contain several independent IDS expressions. The IDS grammar itself
   // does not use whitespace as an operand, so whitespace is a safe expression separator.
-  return text.trim().split(/[\\s\\u3000]+/u).filter(Boolean)
+  return text.trim().split(/[\s\u3000]+/u).filter(Boolean)
 }
 
 function syncAddress() {
@@ -103,10 +103,10 @@ async function scheduleRender() {
   }
 
   setStatus(`正在渲染 ${parsed.length} 个字形…`)
-  const draw = getRenderer()
   let missing = 0
 
   try {
+    const draw = getRenderer()
     for (const expression of parsed) {
       const drawing = await draw(expression)
       if (current !== revision) return
