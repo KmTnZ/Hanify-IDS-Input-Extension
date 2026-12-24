@@ -336,6 +336,32 @@ renderInput.addEventListener('paste', event => {
   setSequence(rawFromEditor(), { caret })
 })
 
+renderInput.addEventListener('beforeinput', event => {
+  if (event.isComposing || composing) return
+
+  if (event.inputType === 'insertParagraph' || event.inputType === 'insertLineBreak') {
+    event.preventDefault()
+    insertPlainText('\\n')
+    const caret = selectionOffset(renderInput)
+    setSequence(rawFromEditor(), { caret })
+    return
+  }
+
+  if (event.inputType === 'deleteContentBackward') {
+    const glyph = adjacentGlyph(-1)
+    if (glyph) {
+      event.preventDefault()
+      removeGlyph(glyph)
+    }
+  } else if (event.inputType === 'deleteContentForward') {
+    const glyph = adjacentGlyph(1)
+    if (glyph) {
+      event.preventDefault()
+      removeGlyph(glyph)
+    }
+  }
+})
+
 renderInput.addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.isComposing && !composing) {
     event.preventDefault()
