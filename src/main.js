@@ -703,6 +703,35 @@ renderInput.addEventListener('keydown', event => {
 rawMode.addEventListener('click', () => setMode('raw'))
 renderMode.addEventListener('click', () => setMode('render'))
 
+// Keep the selection in the editor while using the horizontal IDS toolbar.
+document.querySelectorAll('[data-ids-symbol]').forEach(button => {
+  button.addEventListener('pointerdown', event => {
+    // Prevent the toolbar button from taking focus away from the editor.
+    if (event.pointerType === 'mouse' || event.pointerType === 'touch' || event.pointerType === 'pen') {
+      event.preventDefault()
+    }
+  })
+  button.addEventListener('click', () => {
+    const symbol = button.dataset.idsSymbol
+    if (!symbol) return
+
+    if (mode === 'raw') {
+      const start = rawInput.selectionStart ?? rawInput.value.length
+      const end = rawInput.selectionEnd ?? start
+      rawInput.setRangeText(symbol, start, end, 'end')
+      setSequence(rawInput.value, { render: false })
+      rawInput.focus({ preventScroll: true })
+      return
+    }
+
+    const currentOffset = selectionOffset(renderInput)
+    const caret = currentOffset == null ? sequence.length : currentOffset
+    const next = sequence.slice(0, caret) + symbol + sequence.slice(caret)
+    setSequence(next, { caret: caret + symbol.length })
+    renderInput.focus({ preventScroll: true })
+  })
+})
+
 // Re-render composed glyphs when the operating-system/browser theme changes.
 // Ordinary text follows the same --page-fg theme color through CSS.
 const colorScheme = window.matchMedia('(prefers-color-scheme: dark)')
