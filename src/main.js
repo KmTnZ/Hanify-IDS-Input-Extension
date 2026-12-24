@@ -230,8 +230,11 @@ $('#download').addEventListener('click', () => {
         const gap = 24
         const width = lastSvgs.length * fontSize + (lastSvgs.length - 1) * gap
         const inner = lastSvgs.map((svg, index) => {
-          const match = svg.match(/<svg\\b[^>]*>([\\s\\S]*?)<\\/svg>/u)
-          return match ? `<g transform="translate(${index * (fontSize + gap)} 0)">${match[1]}</g>` : ''
+          const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml')
+          const root = parsed.documentElement
+          return root.localName === 'svg' && !parsed.querySelector('parsererror')
+            ? '<g transform="translate(' + (index * (fontSize + gap)) + ' 0)">' + root.innerHTML + '</g>'
+            : ''
         }).join('')
         return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${fontSize}" viewBox="0 0 ${width} ${fontSize}">${inner}</svg>`
       })()
