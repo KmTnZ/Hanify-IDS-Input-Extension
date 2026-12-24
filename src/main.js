@@ -313,10 +313,6 @@ function removeGlyph(node) {
 
 rawInput.addEventListener('input', () => {
   setSequence(rawInput.value, { render: false })
-  if (mode === 'raw') {
-    const value = rawInput.value
-    renderInput.textContent = value
-  }
 })
 
 renderInput.addEventListener('input', () => {
@@ -419,7 +415,10 @@ function downloadEditorPng() {
   image.src = url
 }
 
-$('#download').addEventListener('click', downloadEditorPng)
+$('#download').addEventListener('click', () => {
+  if (mode === 'raw') renderRichText().then(downloadEditorPng)
+  else downloadEditorPng()
+})
 
 rawInput.value = sequence
 renderInput.textContent = sequence
