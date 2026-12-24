@@ -398,6 +398,7 @@ function setMode(next) {
   const raw = next === 'raw'
   rawPanel.hidden = !raw
   renderPanel.hidden = raw
+  $('#download').hidden = raw
   rawMode.setAttribute('aria-pressed', String(raw))
   renderMode.setAttribute('aria-pressed', String(!raw))
   if (raw) {
