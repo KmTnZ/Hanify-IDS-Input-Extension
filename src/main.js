@@ -20,6 +20,7 @@ const rawMode = $('#raw-mode')
 const renderMode = $('#render-mode')
 const fontSelect = $('#font')
 const sizeInput = $('#font-size')
+const sizeRange = $('#font-size-range')
 
 const EDITOR_FONTS = {
   sans: '"Noto Sans SC", sans-serif',
@@ -681,11 +682,26 @@ fontSelect.addEventListener('change', () => {
   scheduleRender(selectionOffset(renderInput))
 })
 
-sizeInput.addEventListener('change', () => {
-  fontSize = Math.max(12, Math.min(256, Number(sizeInput.value) || 28))
-  sizeInput.value = String(fontSize)
+function updateFontSize(value, { commit = false } = {}) {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed)) return
+  fontSize = Math.max(12, Math.min(256, Math.round(parsed)))
+  sizeRange.value = String(fontSize)
+  if (commit) sizeInput.value = String(fontSize)
   applyEditorTypography()
   scheduleRender(selectionOffset(renderInput))
+}
+
+sizeInput.addEventListener('input', () => {
+  if (sizeInput.value.trim() !== '') updateFontSize(sizeInput.value)
+})
+
+sizeInput.addEventListener('change', () => {
+  updateFontSize(sizeInput.value || 28, { commit: true })
+})
+
+sizeRange.addEventListener('input', () => {
+  updateFontSize(sizeRange.value, { commit: true })
 })
 
 function downloadEditorPng() {
