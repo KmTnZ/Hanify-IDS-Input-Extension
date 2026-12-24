@@ -449,4 +449,3 @@ $('#download').addEventListener('click', () => {
 rawInput.value = sequence
 renderInput.textContent = sequence
 setMode('render')
-renderRichText()
