@@ -5,7 +5,7 @@ const OPERATOR_SET = new Set(OPERATORS.map(([operator]) => operator))
 function isAllowedOperandTree(tree) {
   return leaves(tree).every(({ char }) => {
     if (char == null) return false
-    if (isCustom(char)) return true
+    if (isCustom(char) || char === UNKNOWN) return true
     if (/\s/u.test(char)) return false
     if (/^[A-Za-z0-9]$/u.test(char)) return false
     if (/\p{P}/u.test(char)) return false
