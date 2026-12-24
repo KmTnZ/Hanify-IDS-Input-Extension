@@ -341,7 +341,7 @@ renderInput.addEventListener('beforeinput', event => {
 
   if (event.inputType === 'insertParagraph' || event.inputType === 'insertLineBreak') {
     event.preventDefault()
-    insertPlainText('\\n')
+    insertPlainText('\n')
     const caret = selectionOffset(renderInput)
     setSequence(rawFromEditor(), { caret })
     return
