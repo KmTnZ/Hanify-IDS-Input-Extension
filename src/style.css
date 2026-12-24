@@ -212,3 +212,93 @@ main {
   .size-control { column-gap: 6px; }
   input[type=number] { width: 58px; }
 }
+
+
+/* Two-tier toolbar: preserve the original controls above the IDS quick-input row. */
+.toolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  padding: 8px 12px 7px;
+}
+.toolbar-main {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.25;
+}
+.ids-toolbar {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--soft-border);
+  padding-top: 6px;
+}
+.ids-symbols {
+  display: flex;
+  width: 100%;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0 0 3px;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+}
+.ids-symbol {
+  flex: 0 0 auto;
+  min-width: 38px;
+  min-height: 32px;
+  padding: 2px 9px;
+  font-family: var(--editor-font-family);
+  font-size: 21px;
+  line-height: 1;
+  border-color: var(--border);
+}
+.ids-symbol:active { background: var(--soft-border); }
+
+@media (max-width: 560px) {
+  .toolbar {
+    display: flex;
+    gap: 6px;
+    padding: 7px 8px 6px;
+  }
+  .toolbar-main {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .toolbar-main .mode { grid-column: 1; grid-row: 1; }
+  .toolbar-main .separator { display: none; }
+  .toolbar-main .control { grid-column: 2 / 4; grid-row: 1; justify-self: start; gap: 5px; }
+  .toolbar-main #download { grid-column: 4; grid-row: 1; margin-left: 0; }
+  .toolbar-main .size-control {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: auto 64px;
+    column-gap: 8px;
+    row-gap: 5px;
+    align-items: center;
+    min-width: 0;
+    width: 100%;
+  }
+  .toolbar-main #font-size-range { grid-column: 1 / -1; grid-row: 2; }
+  .ids-toolbar { padding-top: 5px; }
+  .ids-symbols { gap: 5px; }
+  .ids-symbol { min-width: 36px; min-height: 32px; }
+}
+@media (max-width: 380px) {
+  .toolbar-main { gap: 6px; }
+  .toolbar-main button { padding: 4px 7px; }
+  .toolbar-main .control { gap: 4px; }
+  .toolbar-main .size-control { column-gap: 6px; }
+  .toolbar-main input[type=number] { width: 58px; }
+}
