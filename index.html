@@ -1,36 +1,36 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#171717" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff">
   <title>Hanify IDS Input</title>
 </head>
 <body>
   <div id="app">
     <header class="toolbar">
-      <div class="mode" role="group" aria-label="Input mode">
+      <div class="mode" role="group" aria-label="输入模式">
         <button id="raw-mode" type="button" aria-pressed="false">Raw</button>
         <button id="render-mode" type="button" aria-pressed="true">Render</button>
       </div>
       <span class="separator" aria-hidden="true"></span>
-      <label class="control"><span>Font</span>
-        <select id="font" aria-label="Glyph font">
-          <option value="sans">Sans</option><option value="serif">Serif</option>
-          <option value="fangsong">Fangsong</option><option value="regular">Kai</option>
+      <label class="control"><span>字体</span>
+        <select id="font" aria-label="字形字体">
+          <option value="sans">黑体</option><option value="serif">宋体</option>
+          <option value="fangsong">仿宋</option><option value="regular">楷体</option>
         </select>
       </label>
-      <label class="control"><span>Size</span><input id="font-size" type="number" min="12" max="256" step="1" value="28" aria-label="Font size"></label>
-      <button id="download" type="button" title="Download the input area as PNG">PNG ↓</button>
+      <label class="control"><span>字号</span><input id="font-size" type="number" min="12" max="256" step="1" value="28" aria-label="字形字号"></label>
+      <button id="download" type="button" title="下载整个输入区域 PNG">PNG ↓</button>
     </header>
     <main>
       <section id="raw-panel" hidden>
-        <textarea id="raw-input" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="Enter text or IDS…"></textarea>
+        <textarea id="raw-input" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="输入文字或 IDS…"></textarea>
       </section>
       <section id="render-panel">
-        <div id="render-input" role="textbox" aria-label="Text and IDS input area" contenteditable="true" spellcheck="false" aria-multiline="true"></div>
+        <div id="render-input" role="textbox" aria-label="文字与 IDS 输入区域" contenteditable="true" spellcheck="false" aria-multiline="true"></div>
       </section>
+      <footer id="status" aria-live="polite">在编辑区域输入文字或 IDS</footer>
     </main>
   </div>
   <script type="module" src="/src/main.js"></script>
