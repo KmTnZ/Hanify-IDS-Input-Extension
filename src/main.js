@@ -441,9 +441,12 @@ function downloadEditorPng() {
   image.src = url
 }
 
-$('#download').addEventListener('click', () => {
-  if (mode === 'raw') renderRichText().then(downloadEditorPng)
-  else downloadEditorPng()
+$('#download').addEventListener('click', async () => {
+  if (mode === 'raw') await renderRichText()
+  const wasHidden = renderPanel.hidden
+  if (wasHidden) renderPanel.hidden = false
+  downloadEditorPng()
+  if (wasHidden) renderPanel.hidden = true
 })
 
 rawInput.value = sequence
