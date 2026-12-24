@@ -815,9 +815,22 @@ function downloadEditorPng() {
       const link = document.createElement('a')
       link.href = fileUrl
       link.download = 'hanify-input.png'
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(fileUrl), 1000)
-      setExportStatus('PNG saved')
+      link.textContent = 'Download PNG'
+      link.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9999;padding:10px 14px;background:#111;color:#fff;border:1px solid #111;font:14px Arial,sans-serif'
+      document.body.append(link)
+
+      // Append before clicking: mobile Chromium is less reliable with
+      // detached download anchors, especially after asynchronous rendering.
+      try {
+        link.click()
+        setExportStatus('PNG ready')
+        setTimeout(() => {
+          link.remove()
+          URL.revokeObjectURL(fileUrl)
+        }, 8000)
+      } catch (error) {
+        setExportStatus('Tap Download PNG below')
+      }
     }, 'image/png')
   }
   image.onerror = () => {
@@ -841,10 +854,21 @@ function setExportStatus(message) {
 }
 
 function exportCurrentInputPng() {
-  // The button is only available in Render mode, where the editor is already
-  // visible and its current glyph DOM is the source of truth.
+  // Give immediate feedback in the trusted click handler, then render.
   setExportStatus('Preparing…')
-  requestAnimationFrame(() => downloadEditorPng())
+  try {
+    requestAnimationFrame(() => {
+      try {
+        downloadEditorPng()
+      } catch (error) {
+        console.error('PNG export failed:', error)
+        setExportStatus('Export failed')
+      }
+    })
+  } catch (error) {
+    console.error('Could not start PNG export:', error)
+    setExportStatus('Export failed')
+  }
 }
 
 $('#download').addEventListener('click', exportCurrentInputPng)
