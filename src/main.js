@@ -131,8 +131,8 @@ function handleEditorCopy(event, cut = false) {
   event.preventDefault()
   event.clipboardData?.setData('text/plain', raw)
   if (cut) {
-    const caret = selectionOffset(renderInput)
     range.deleteContents()
+    const caret = selectionOffset(renderInput)
     normalizeEditorDom()
     restoreSelection(renderInput, caret)
     setSequence(rawFromEditor(), { caret })
