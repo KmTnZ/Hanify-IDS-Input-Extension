@@ -2,45 +2,195 @@
 @import "@fontsource/noto-serif-sc/400.css";
 @import "@free-fonts/zhuque-fangsong/zhuque-fangsong.css";
 @import "./fonts/arphic-kaitim-gb/arphic-kaitim-gb.css";
-:root{color-scheme:light dark;--page-bg:#fff;--page-fg:#111;--muted:#666;--placeholder:#aaa;--border:#ddd;--border-strong:#aaa;--soft-border:#eee;--status-bg:rgba(255,255,255,.96);font-family:var(--editor-font-family,"Noto Sans SC",sans-serif);font-size:var(--editor-font-size,28px);color:var(--page-fg);background:var(--page-bg);font-synthesis:none}
-@media(prefers-color-scheme:dark){:root{--page-bg:#171717;--page-fg:#eee;--muted:#aaa;--placeholder:#777;--border:#414141;--border-strong:#666;--soft-border:#333;--status-bg:rgba(23,23,23,.96)}}
-*{box-sizing:border-box}
-html,body,#app{width:100%;height:100%;min-height:0;margin:0}
-body{overflow:hidden}
-#app{display:flex;flex-direction:column;min-height:0;height:100dvh}
-.toolbar{position:relative;z-index:2;flex:0 0 auto;min-height:48px;display:flex;align-items:center;gap:10px;padding:6px 12px;border-bottom:1px solid var(--border);background:var(--page-bg);flex-wrap:wrap}
-button,select,input{color:inherit;background:var(--page-bg);border:1px solid var(--border-strong);border-radius:0;min-height:30px;font:inherit}
-button{padding:4px 10px;cursor:pointer}
-button[aria-pressed=true]{border-color:var(--page-fg);font-weight:700}
-.mode{display:flex;gap:4px}
-.separator{height:22px;border-left:1px solid var(--border)}
-.control{display:inline-flex;align-items:center;gap:6px;font-size:13px}
-select{padding:3px 5px}
-input{width:64px;padding:3px 5px}
-#download{margin-left:auto}
-main{position:relative;display:flex;flex:1 1 auto;min-height:0;overflow:hidden;background:var(--page-bg)}
-#raw-panel,#render-panel{width:100%;height:100%;min-height:0}
-#raw-panel{padding:18px 20px 42px}
-#raw-input{display:block;width:100%;height:100%;resize:none;border:0;outline:0;padding:0;font-family:var(--editor-font-family,"Noto Sans SC",sans-serif);font-size:var(--editor-font-size,28px);font-weight:400;line-height:1.7;background:transparent}
-#render-panel{display:flex;align-items:stretch;padding:18px 20px 42px;overflow:auto}
-#render-input > div,#render-input > p{display:inline}#render-input{display:block;flex:1 0 auto;min-height:100%;width:100%;outline:0;border:0;padding:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;font-family:var(--editor-font-family,"Noto Sans SC",sans-serif);font-size:var(--editor-font-size,28px);font-weight:400;line-height:1.8;background:transparent}
-#render-input:empty:before{content:"Enter text or IDS…";color:var(--placeholder);pointer-events:none}
-.glyph{display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.12em;line-height:1;width:1em;height:1em;white-space:nowrap;user-select:all;flex:none}
-.glyph svg{display:block;max-width:100%;overflow:visible}
-@media(prefers-color-scheme:dark){.glyph svg{filter:invert(1)}}
-[hidden]{display:none!important}
-@media(max-width:560px){
- .toolbar{gap:6px;padding:6px 8px;min-height:46px}
- .control{gap:4px;font-size:12px}
- .separator{height:20px}
- #download{margin-left:auto}
- #raw-panel{padding:14px 12px 40px}
- #render-panel{padding:14px 12px 40px}
- #raw-input,#render-input{font-size:var(--editor-font-size,28px)}
+
+:root {
+  color-scheme: light dark;
+  --page-bg: #fff;
+  --page-fg: #111;
+  --muted: #666;
+  --placeholder: #aaa;
+  --border: #ddd;
+  --border-strong: #aaa;
+  --soft-border: #eee;
+  --status-bg: rgba(255,255,255,.96);
+  --editor-font-family: "Noto Sans SC", sans-serif;
+  --editor-font-size: 28px;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+  color: var(--page-fg);
+  background: var(--page-bg);
+  font-synthesis: none;
 }
-@media(max-width:380px){
- .toolbar{gap:4px}
- button{padding:4px 7px}
- .control{gap:3px}
- input{width:54px}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page-bg: #171717;
+    --page-fg: #eee;
+    --muted: #aaa;
+    --placeholder: #777;
+    --border: #414141;
+    --border-strong: #666;
+    --soft-border: #333;
+    --status-bg: rgba(23,23,23,.96);
+  }
+}
+
+* { box-sizing: border-box; }
+html, body, #app { width: 100%; height: 100%; min-height: 0; margin: 0; }
+body { overflow: hidden; }
+#app { display: flex; flex-direction: column; min-height: 0; height: 100dvh; }
+
+.toolbar {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--page-bg);
+  flex-wrap: wrap;
+  font-family: Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+button, select, input {
+  color: inherit;
+  background: var(--page-bg);
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+  min-height: 30px;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+}
+button { padding: 4px 10px; cursor: pointer; }
+button[aria-pressed=true] { border-color: var(--page-fg); font-weight: 700; }
+.mode { display: flex; flex: 0 0 auto; gap: 4px; }
+.separator { height: 22px; border-left: 1px solid var(--border); flex: 0 0 1px; }
+.control { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; font-size: 13px; }
+select { padding: 3px 5px; }
+input[type=number] { width: 64px; padding: 3px 5px; }
+
+.size-control {
+  display: grid;
+  flex: 0 1 180px;
+  min-width: 132px;
+  grid-template-columns: auto 64px;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 5px;
+  font-size: 13px;
+}
+.size-control label { white-space: nowrap; }
+#font-size-range {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  accent-color: var(--page-fg);
+  cursor: pointer;
+}
+#download { margin-left: auto; flex: 0 0 auto; }
+
+main {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--page-bg);
+}
+#raw-panel, #render-panel { width: 100%; height: 100%; min-height: 0; }
+#raw-panel { padding: 18px 20px 42px; }
+#raw-input {
+  display: block;
+  width: 100%;
+  height: 100%;
+  resize: none;
+  border: 0;
+  outline: 0;
+  padding: 0;
+  font-family: var(--editor-font-family);
+  font-size: var(--editor-font-size);
+  font-weight: 400;
+  line-height: 1.7;
+  background: transparent;
+}
+#render-panel { display: flex; align-items: stretch; padding: 18px 20px 42px; overflow: auto; }
+#render-input > div, #render-input > p { display: inline; }
+#render-input {
+  display: block;
+  flex: 1 0 auto;
+  min-height: 100%;
+  width: 100%;
+  outline: 0;
+  border: 0;
+  padding: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  font-family: var(--editor-font-family);
+  font-size: var(--editor-font-size);
+  font-weight: 400;
+  line-height: 1.8;
+  background: transparent;
+}
+#render-input:empty:before { content: "Enter text or IDS…"; color: var(--placeholder); pointer-events: none; }
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -0.12em;
+  line-height: 1;
+  width: 1em;
+  height: 1em;
+  white-space: nowrap;
+  user-select: all;
+  flex: none;
+}
+.glyph svg { display: block; max-width: 100%; overflow: visible; }
+@media (prefers-color-scheme: dark) { .glyph svg { filter: invert(1); } }
+[hidden] { display: none !important; }
+
+@media (max-width: 560px) {
+  .toolbar {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    gap: 8px;
+    min-height: 0;
+    padding: 7px 8px;
+  }
+  .mode { grid-column: 1; grid-row: 1; }
+  .separator { display: none; }
+  .control { grid-column: 2 / 4; grid-row: 1; justify-self: start; gap: 5px; }
+  #download { grid-column: 4; grid-row: 1; margin-left: 0; }
+  .size-control {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    grid-template-columns: auto 64px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: center;
+    min-width: 0;
+    width: 100%;
+  }
+  #font-size-range { grid-column: 3; grid-row: 1; }
+  #raw-panel { padding: 14px 12px 40px; }
+  #render-panel { padding: 14px 12px 40px; }
+}
+
+@media (max-width: 380px) {
+  .toolbar { gap: 6px; }
+  button { padding: 4px 7px; }
+  .control { gap: 4px; }
+  .size-control { column-gap: 6px; }
+  input[type=number] { width: 58px; }
 }
