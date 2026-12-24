@@ -31,7 +31,7 @@ const EDITOR_FONTS = {
 let mode = 'render'
 let sequence = new URLSearchParams(location.search).get('ids') || ''
 let fontStyle = fontSelect.value
-let fontSize = Number(sizeInput.value) || 128
+let fontSize = Number(sizeInput.value) || 28
 let renderer = null
 let revision = 0
 let composing = false
@@ -417,7 +417,7 @@ fontSelect.addEventListener('change', () => {
 })
 
 sizeInput.addEventListener('change', () => {
-  fontSize = Math.max(16, Math.min(512, Number(sizeInput.value) || 128))
+  fontSize = Math.max(12, Math.min(256, Number(sizeInput.value) || 28))
   sizeInput.value = String(fontSize)
   applyEditorTypography()
   scheduleRender(selectionOffset(renderInput))
