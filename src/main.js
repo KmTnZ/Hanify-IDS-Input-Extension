@@ -25,7 +25,7 @@ const EDITOR_FONTS = {
   sans: '"Noto Sans SC", sans-serif',
   serif: '"Noto Serif SC", serif',
   fangsong: '"Zhuque Fangsong", serif',
-  regular: '"AR PL KaitiM GB", serif'
+  regular: '"Kaiyuan Kai SC", serif'
 }
 
 let mode = 'render'
