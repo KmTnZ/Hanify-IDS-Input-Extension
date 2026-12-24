@@ -284,6 +284,26 @@ function makeGlyph(svgText, expression) {
   wrapper.setAttribute('aria-label', expression)
 
   const svg = document.importNode(source, true)
+  // The composer may emit explicit black paint attributes even when its
+  // drawingSvg() ink option is supplied. Apply the editor's actual text color
+  // to painted geometry so glyphs always match ordinary text in both themes.
+  const editorInk = getComputedStyle(renderInput).color
+  svg.setAttribute('color', editorInk)
+  svg.setAttribute('fill', editorInk)
+  for (const shape of svg.querySelectorAll('path, rect, circle, ellipse, polygon, polyline')) {
+    const fillAttr = shape.getAttribute('fill')
+    const fillStyle = shape.style.getPropertyValue('fill')
+    if (fillAttr !== 'none' && fillStyle !== 'none') {
+      shape.setAttribute('fill', editorInk)
+      shape.style.setProperty('fill', editorInk, 'important')
+    }
+    const strokeAttr = shape.getAttribute('stroke')
+    const strokeStyle = shape.style.getPropertyValue('stroke')
+    if ((strokeAttr && strokeAttr !== 'none') || (strokeStyle && strokeStyle !== 'none')) {
+      shape.setAttribute('stroke', editorInk)
+      shape.style.setProperty('stroke', editorInk, 'important')
+    }
+  }
   svg.setAttribute('width', '1000')
   svg.setAttribute('height', '1000')
   svg.style.width = '1em'
@@ -803,7 +823,8 @@ function downloadEditorPng() {
   // Override copied theme colors throughout the export clone, including
   // nested spans, so every text run is black regardless of editor theme.
   for (const element of [clone, ...clone.querySelectorAll('*')]) {
-    element.style.setProperty('color', '#000')
+    element.style.setProperty('color', '#000', 'important')
+    element.style.setProperty('-webkit-text-fill-color', '#000', 'important')
   }
   // SVG paint is independent of CSS text color; normalize each glyph's
   // painted shapes while preserving intentionally unpainted geometry.
