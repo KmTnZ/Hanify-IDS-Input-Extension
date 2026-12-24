@@ -534,17 +534,6 @@ rawInput.addEventListener('input', () => {
   setSequence(rawInput.value, { render: false })
 })
 
-// Place the caret on the tapped side of a glyph, but preserve drag selections.
-renderInput.addEventListener('click', event => {
-  const selection = window.getSelection()
-  if (selection && !selection.isCollapsed) return
-  const target = event.target instanceof Element ? event.target : event.target?.parentElement
-  const glyph = target?.closest?.('[data-ids-glyph]')
-  if (!glyph) return
-  event.preventDefault()
-  placeCaretAtGlyphSide(glyph, event.clientX)
-})
-
 // Leave pointer selection to the browser so non-editable IDS glyphs can be
 // selected atomically alongside ordinary text.
 
