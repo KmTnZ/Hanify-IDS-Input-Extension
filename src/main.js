@@ -1,6 +1,7 @@
 import './style.css'
 import { scanIdsText } from './ids-scanner.js'
 import { composerPreview, drawingSvg } from '@han-compose/composer'
+import ComposerWorker from '@han-compose/composer/worker?worker'
 
 const COMPOSER_BASES = {
   sans: 'https://composer.glyphatlas.org/c66fb03ecbf9-sans-compose-layout-v4-f7+siblings/',
@@ -157,7 +158,7 @@ function restoreSelection(root, wanted) {
 
 function getRenderer() {
   if (!renderer) {
-    renderer = composerPreview({ base: COMPOSER_BASES[fontStyle], fontStyle, separate: false })
+    renderer = composerPreview({ base: COMPOSER_BASES[fontStyle], fontStyle, separate: false, worker: () => new ComposerWorker() })
     renderer.warm()
   }
   return renderer
