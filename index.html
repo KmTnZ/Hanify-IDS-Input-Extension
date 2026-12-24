@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <title>Hanify IDS Input</title>
 </head>
@@ -13,24 +13,26 @@
         <button id="raw-mode" type="button" aria-pressed="false">Raw</button>
         <button id="render-mode" type="button" aria-pressed="true">Render</button>
       </div>
-      <span class="separator"></span>
+      <span class="separator" aria-hidden="true"></span>
       <label class="control"><span>字体</span>
-        <select id="font">
+        <select id="font" aria-label="字形字体">
           <option value="sans">黑体</option><option value="serif">宋体</option>
           <option value="fangsong">仿宋</option><option value="regular">楷体</option>
         </select>
       </label>
-      <label class="control"><span>字号</span><input id="font-size" type="number" min="16" max="512" step="4" value="128"></label>
-      <button id="download" type="button" title="下载渲染图">PNG ↓</button>
+      <label class="control"><span>字号</span><input id="font-size" type="number" min="16" max="512" step="4" value="128" aria-label="字形字号"></label>
+      <button id="download" type="button" title="下载渲染区域 PNG">PNG ↓</button>
     </header>
     <main>
-      <section id="raw-panel" hidden><textarea id="raw-input" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="输入 IDS 序列"></textarea></section>
+      <section id="raw-panel" hidden>
+        <textarea id="raw-input" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="输入文字或 IDS…"></textarea>
+      </section>
       <section id="render-panel">
-        <div id="render-input" role="textbox" aria-label="IDS 字形输入" aria-multiline="true" contenteditable="true" spellcheck="false"></div>
+        <div id="render-input" role="textbox" aria-label="文字与 IDS 输入区域" contenteditable="true" spellcheck="false" aria-multiline="true"></div>
         <div id="preview" aria-live="polite"></div>
       </section>
+      <footer id="status" aria-live="polite">在编辑区域输入文字或 IDS</footer>
     </main>
-    <footer id="status" aria-live="polite">输入 IDS 序列以生成字形</footer>
   </div>
   <script type="module" src="/src/main.js"></script>
 </body>
