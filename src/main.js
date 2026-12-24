@@ -343,7 +343,7 @@ renderInput.addEventListener('paste', event => {
 renderInput.addEventListener('keydown', event => {
   if (event.key === 'Enter' && !event.isComposing && !composing) {
     event.preventDefault()
-    insertPlainText('\\n')
+    insertPlainText('\n')
     const caret = selectionOffset(renderInput)
     setSequence(rawFromEditor(), { caret })
     return
