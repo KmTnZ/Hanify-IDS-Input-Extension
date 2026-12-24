@@ -10,6 +10,7 @@
 <body>
   <div id="app">
     <header class="toolbar">
+      <div class="toolbar-main">
       <div class="mode" role="group" aria-label="Input mode">
         <button id="raw-mode" type="button" aria-pressed="false">Raw</button>
         <button id="render-mode" type="button" aria-pressed="true">Render</button>
@@ -28,6 +29,23 @@
       </div>
       <button id="download" type="button" title="Download the input area as PNG">PNG ↓</button>
       <span id="export-status" role="status" aria-live="polite" hidden></span>
+      </div>
+      <nav class="ids-toolbar" aria-label="IDS symbols">
+        <div class="ids-symbols" role="group" aria-label="Insert IDS operator">
+          <button class="ids-symbol" type="button" data-ids-symbol="⿰" aria-label="Insert ⿰ left-right">⿰</button>
+          <button class="ids-symbol" type="button" data-ids-symbol="⿱" aria-label="Insert ⿱ above-below">⿱</button>
+          <button class="ids-symbol" type="button" data-ids-symbol="⿲" aria-label="Insert ⿲ left-middle-right">⿲</button>
+          <button class="ids-symbol" type="button" data-ids-symbol="⿳" aria-label="Insert ⿳ above-middle-below">⿳</button>
+          <button class="ids-symbol" type="button" data-ids-symbol="⿴" aria-label="Insert ⿴ full enclosure">⿴</button>
+          <button class="ids-symbol" type="button" data-ids-symbol="⿵" aria-label="Insert ⿵ surround from above">⿵</button>
+          <button class="ids-symbol" type="button" data-ids-symbol="⿶" aria-label="Insert ⿶ surround from below">⿶</button>
+          <button class="ids-symbol" type="button" data-ids-symbol="⿷" aria-label="Insert ⿷ surround from left">⿷</button>
+          <button class="ids-symbol" type="button" data-ids-symbol="⿸" aria-label="Insert ⿸ surround from upper left">⿸</button>
+          <button class="ids-symbol" type="button" data-ids-symbol="⿹" aria-label="Insert ⿹ surround from upper right">⿹</button>
+          <button class="ids-symbol" type="button" data-ids-symbol="⿺" aria-label="Insert ⿺ surround from lower left">⿺</button>
+          <button class="ids-symbol" type="button" data-ids-symbol="⿻" aria-label="Insert ⿻ overlapping">⿻</button>
+        </div>
+      </nav>
     </header>
     <main>
       <section id="raw-panel" hidden>
