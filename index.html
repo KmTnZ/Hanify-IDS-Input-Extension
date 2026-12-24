@@ -1,115 +1,37 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="light dark">
-  <title>Hanify IDS Input Extension</title>
-  <style>
-    :root { font-family: "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
-    * { box-sizing: border-box; }
-    html, body { width: 100%; height: 100%; margin: 0; }
-    body { display: flex; flex-direction: column; min-height: 0; }
-    header { display: flex; justify-content: flex-end; align-items: center; min-height: 48px; padding: 0 12px; }
-    .switch { display: inline-flex; gap: 4px; }
-    button { min-width: 56px; padding: 7px 12px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-    button[aria-pressed="true"] { font-weight: 700; }
-    main { flex: 1; min-height: 0; }
-    #raw-panel { width: 100%; height: 100%; padding: 12px; }
-    textarea { display: block; width: 100%; height: 100%; resize: none; border: 0; outline: 0; padding: 0; background: transparent; color: inherit; font: 24px/1.6 "Noto Sans CJK SC", "Microsoft YaHei", sans-serif; }
-    #render-panel { width: 100%; height: 100%; }
-    iframe { display: block; width: 100%; height: 100%; border: 0; }
-    [hidden] { display: none !important; }
-  </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>Hanify IDS Input</title>
 </head>
 <body>
-  <header>
-    <div class="switch" role="group" aria-label="Input mode">
-      <button id="raw-button" type="button" aria-pressed="false">Raw</button>
-      <button id="render-button" type="button" aria-pressed="true">Render</button>
-    </div>
-  </header>
-  <main>
-    <section id="raw-panel" hidden>
-      <textarea id="raw-input" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Raw IDS input" placeholder="输入 IDS 序列"></textarea>
-    </section>
-    <section id="render-panel">
-      <iframe id="ids-editor" title="IDS Workshop editor" allow="clipboard-read; clipboard-write"></iframe>
-    </section>
-  </main>
-  <script type="module">
-    const EDITOR_ORIGIN = "https://ids.mkpo.li";
-    const EDITOR_URL = EDITOR_ORIGIN + "/editor.html";
-    const rawPanel = document.querySelector("#raw-panel");
-    const renderPanel = document.querySelector("#render-panel");
-    const rawInput = document.querySelector("#raw-input");
-    const frame = document.querySelector("#ids-editor");
-    const rawButton = document.querySelector("#raw-button");
-    const renderButton = document.querySelector("#render-button");
-
-    let mode = "render";
-    let sequence = new URLSearchParams(location.search).get("ids") || "";
-    let frameReady = false;
-
-    rawInput.value = sequence;
-
-    function setMode(next) {
-      mode = next;
-      const raw = next === "raw";
-      rawPanel.hidden = !raw;
-      renderPanel.hidden = raw;
-      rawButton.setAttribute("aria-pressed", String(raw));
-      renderButton.setAttribute("aria-pressed", String(!raw));
-      if (raw) {
-        rawInput.value = sequence;
-        rawInput.focus();
-        rawInput.setSelectionRange(rawInput.value.length, rawInput.value.length);
-      } else {
-        openEditor(sequence);
-      }
-    }
-
-    function openEditor(value) {
-      frameReady = false;
-      const url = new URL(EDITOR_URL);
-      url.searchParams.set("lang", "zh-Hans");
-      if (value) url.searchParams.set("ids", value);
-      frame.src = url.href;
-    }
-
-    rawInput.addEventListener("input", () => {
-      sequence = rawInput.value;
-      const url = new URL(location.href);
-      if (sequence) url.searchParams.set("ids", sequence);
-      else url.searchParams.delete("ids");
-      history.replaceState(null, "", url);
-    });
-
-    rawButton.addEventListener("click", () => setMode("raw"));
-    renderButton.addEventListener("click", () => setMode("render"));
-
-    window.addEventListener("message", event => {
-      if (event.origin !== EDITOR_ORIGIN || event.source !== frame.contentWindow) return;
-      const data = event.data;
-      if (data?.type === "ids-input:sequence" && typeof data.sequence === "string") {
-        sequence = data.sequence;
-        if (mode === "raw") rawInput.value = sequence;
-        const url = new URL(location.href);
-        if (sequence) url.searchParams.set("ids", sequence);
-        else url.searchParams.delete("ids");
-        history.replaceState(null, "", url);
-      }
-    });
-
-    frame.addEventListener("load", () => {
-      frameReady = true;
-      if (sequence) frame.contentWindow?.postMessage(
-        { type: "ids-input:open", sequence },
-        EDITOR_ORIGIN
-      );
-    });
-
-    setMode("render");
-  </script>
+  <div id="app">
+    <header class="toolbar">
+      <div class="mode" role="group" aria-label="输入模式">
+        <button id="raw-mode" type="button" aria-pressed="false">Raw</button>
+        <button id="render-mode" type="button" aria-pressed="true">Render</button>
+      </div>
+      <span class="separator"></span>
+      <label class="control"><span>字体</span>
+        <select id="font">
+          <option value="sans">黑体</option><option value="serif">宋体</option>
+          <option value="fangsong">仿宋</option><option value="regular">楷体</option>
+        </select>
+      </label>
+      <label class="control"><span>字号</span><input id="font-size" type="number" min="16" max="512" step="4" value="128"></label>
+      <button id="download" type="button" title="下载渲染图">PNG ↓</button>
+    </header>
+    <main>
+      <section id="raw-panel" hidden><textarea id="raw-input" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="输入 IDS 序列"></textarea></section>
+      <section id="render-panel">
+        <div id="render-input" role="textbox" aria-label="IDS 字形输入" aria-multiline="true" contenteditable="true" spellcheck="false"></div>
+        <div id="preview" aria-live="polite"></div>
+      </section>
+    </main>
+    <footer id="status" aria-live="polite">输入 IDS 序列以生成字形</footer>
+  </div>
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>
