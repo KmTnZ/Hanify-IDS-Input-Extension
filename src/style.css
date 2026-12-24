@@ -250,9 +250,15 @@ main {
   overflow-x: auto;
   overflow-y: hidden;
   padding: 0 0 3px;
-  scrollbar-width: thin;
+  scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
+}
+.ids-symbols::-webkit-scrollbar {
+  display: none;
+}
+/* Keep horizontal swipe enabled while hiding the visual scrollbar. */
+.ids-symbols {
 }
 .ids-symbol {
   flex: 0 0 auto;
