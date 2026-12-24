@@ -26,6 +26,18 @@ main{position:relative;display:flex;flex:1 1 auto;min-height:0;overflow:hidden;b
 #render-input > div,#render-input > p{display:inline}#render-input{display:block;flex:1 0 auto;min-height:100%;width:100%;outline:0;border:0;padding:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;font-family:var(--editor-font-family,"Noto Sans SC",sans-serif);font-size:var(--editor-font-size,28px);font-weight:400;line-height:1.8;background:transparent}
 #render-input:empty:before{content:"Enter text or IDS…";color:var(--placeholder);pointer-events:none}
 .glyph{display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.12em;line-height:1;width:1em;height:1em;white-space:nowrap;user-select:all;flex:none}
+.glyph-pending{position:relative;color:var(--page-fg);font-family:var(--editor-font-family,"Noto Sans SC",sans-serif);font-size:1em;font-weight:400}
+.glyph-pending .tofu-frame{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;line-height:1;opacity:0;animation:hanify-tofu-cycle 1.2s steps(1,end) infinite;animation-delay:calc((var(--tofu-phase,0) * -0.2s) - (var(--tofu-frame-index,0) * 0.2s))}
+.glyph-pending .tofu-frame:nth-child(1){--tofu-frame-index:0}
+.glyph-pending .tofu-frame:nth-child(2){--tofu-frame-index:1}
+.glyph-pending .tofu-frame:nth-child(3){--tofu-frame-index:2}
+.glyph-pending .tofu-frame:nth-child(4){--tofu-frame-index:3}
+.glyph-pending .tofu-frame:nth-child(5){--tofu-frame-index:4}
+.glyph-pending .tofu-frame:nth-child(6){--tofu-frame-index:5}
+@keyframes hanify-tofu-cycle{0%,16.65%{opacity:1}16.66%,100%{opacity:0}}
+.glyph-failed .tofu-frame{display:none}
+.glyph-failed .tofu-frame:first-child{display:flex;opacity:1;animation:none}
+@media(prefers-reduced-motion:reduce){.glyph-pending .tofu-frame{display:none;animation:none}.glyph-pending .tofu-frame:first-child{display:flex;opacity:1}}
 .glyph svg{display:block;max-width:100%;overflow:visible}
 @media(prefers-color-scheme:dark){.glyph svg{filter:invert(1)}}
 [hidden]{display:none!important}
