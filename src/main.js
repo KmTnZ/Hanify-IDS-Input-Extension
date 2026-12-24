@@ -404,7 +404,10 @@ async function renderRichText(caret = null) {
 
 function scheduleRender(caret = null) {
   clearTimeout(renderTimer)
-  renderTimer = setTimeout(() => renderRichText(caret), 0)
+  renderTimer = 0
+  // Scan and insert loading glyphs in the same input/change event.
+  // renderRichText replaces recognized IDS with tofu before its first await.
+  renderRichText(caret)
 }
 
 function editorGlyphSignature() {

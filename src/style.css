@@ -27,7 +27,7 @@ main{position:relative;display:flex;flex:1 1 auto;min-height:0;overflow:hidden;b
 #render-input:empty:before{content:"Enter text or IDS…";color:var(--placeholder);pointer-events:none}
 .glyph{display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.12em;line-height:1;width:1em;height:1em;white-space:nowrap;user-select:all;flex:none}
 .glyph-pending{position:relative;color:var(--page-fg);font-family:var(--editor-font-family,"Noto Sans SC",sans-serif);font-size:1em;font-weight:400}
-.glyph-pending .tofu-frame{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;line-height:1;opacity:0;animation:hanify-tofu-cycle 1.2s steps(1,end) infinite}
+.glyph-pending .tofu-frame{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;line-height:1;opacity:0;animation:hanify-tofu-cycle 1.2s linear infinite}
 .glyph-pending .tofu-frame:nth-child(1){animation-delay:0s}
 .glyph-pending .tofu-frame:nth-child(2){animation-delay:-0.2s}
 .glyph-pending .tofu-frame:nth-child(3){animation-delay:-0.4s}
