@@ -405,8 +405,13 @@ function setMode(next) {
     rawInput.focus()
     rawInput.setSelectionRange(sequence.length, sequence.length)
   } else {
-    renderInput.focus()
+    // Read the textarea at the moment of switching modes instead of relying
+    // only on the last input event. This guarantees Render uses the latest
+    // text even when the mode button is tapped immediately after editing.
+    sequence = rawInput.value
+    syncAddress()
     scheduleRender(sequence.length)
+    renderInput.focus()
   }
 }
 
