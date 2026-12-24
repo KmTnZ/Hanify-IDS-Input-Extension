@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test"
   },
   "dependencies": {
     "@han-compose/composer": "github:mkpoli/han-compose#76c2060566c8f609dcc198d351ab59dbbac6ba91",
