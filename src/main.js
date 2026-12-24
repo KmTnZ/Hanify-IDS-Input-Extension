@@ -714,12 +714,24 @@ function downloadEditorPng() {
   const style = getComputedStyle(renderInput)
   const box = renderInput.getBoundingClientRect()
   const availableWidth = Math.max(1, renderInput.clientWidth)
-  const range = document.createRange()
-  range.selectNodeContents(renderInput)
-  const rects = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0)
+  // A Range over the editor can omit non-editable SVG glyphs on mobile
+  // browsers. Measure text nodes and atomic glyph elements separately.
+  const rects = []
+  const walker = document.createTreeWalker(renderInput, NodeFilter.SHOW_TEXT)
+  let textNode
+  while ((textNode = walker.nextNode())) {
+    if (!textNode.nodeValue?.length) continue
+    const textRange = document.createRange()
+    textRange.selectNodeContents(textNode)
+    rects.push(...[...textRange.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0))
+  }
+  for (const glyph of renderInput.querySelectorAll('[data-ids-glyph]')) {
+    const rect = glyph.getBoundingClientRect()
+    if (rect.width > 0 && rect.height > 0) rects.push(rect)
+  }
 
   if (!rects.length) {
-    setStatus('Nothing to export')
+    setExportStatus('No content')
     return
   }
 
@@ -796,7 +808,7 @@ function downloadEditorPng() {
     URL.revokeObjectURL(url)
     canvas.toBlob(blob => {
       if (!blob) {
-        setStatus('PNG export failed')
+        setExportStatus('Export failed')
         return
       }
       const fileUrl = URL.createObjectURL(blob)
@@ -805,30 +817,34 @@ function downloadEditorPng() {
       link.download = 'hanify-input.png'
       link.click()
       setTimeout(() => URL.revokeObjectURL(fileUrl), 1000)
-      setStatus('Input area exported as PNG')
+      setExportStatus('PNG saved')
     }, 'image/png')
   }
   image.onerror = () => {
     URL.revokeObjectURL(url)
-    setStatus('PNG export failed: the browser could not render the input area')
+    setExportStatus('Export failed')
   }
   image.src = url
 }
 
-async function exportCurrentInputPng() {
-  if (mode === 'raw') {
-    sequence = rawInput.value
-    syncAddress()
-    await renderRichText()
-  }
-  await document.fonts.ready
-  const wasHidden = renderPanel.hidden
-  if (wasHidden) renderPanel.hidden = false
-  // Wait one frame so layout and glyph bounds are current before measuring.
-  requestAnimationFrame(() => {
-    downloadEditorPng()
-    if (wasHidden) renderPanel.hidden = true
-  })
+let exportStatusTimer = 0
+function setExportStatus(message) {
+  const button = $('#download')
+  if (!button) return
+  clearTimeout(exportStatusTimer)
+  button.textContent = message
+  button.title = message
+  exportStatusTimer = setTimeout(() => {
+    button.textContent = 'PNG ↓'
+    button.title = 'Download the input area as PNG'
+  }, 2200)
+}
+
+function exportCurrentInputPng() {
+  // The button is only available in Render mode, where the editor is already
+  // visible and its current glyph DOM is the source of truth.
+  setExportStatus('Preparing…')
+  requestAnimationFrame(() => downloadEditorPng())
 }
 
 $('#download').addEventListener('click', exportCurrentInputPng)
