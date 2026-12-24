@@ -796,61 +796,75 @@ function downloadEditorPng() {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="' + width + '" height="' + height + '"><foreignObject width="' + width + '" height="' + height + '">' + html + '</foreignObject></svg>'
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }))
   const image = new Image()
-  image.onload = () => {
-    const scale = 2
-    const canvas = document.createElement('canvas')
-    canvas.width = width * scale
-    canvas.height = height * scale
-    const context = canvas.getContext('2d')
-    context.fillStyle = '#fff'
-    context.fillRect(0, 0, canvas.width, canvas.height)
-    context.drawImage(image, 0, 0, canvas.width, canvas.height)
+  const imageTimeout = setTimeout(() => {
     URL.revokeObjectURL(url)
-    canvas.toBlob(blob => {
-      if (!blob) {
-        setExportStatus('Export failed')
-        return
-      }
-      const fileUrl = URL.createObjectURL(blob)
-      const link = document.createElement('a')
-      link.href = fileUrl
-      link.download = 'hanify-input.png'
-      link.textContent = 'Download PNG'
-      link.style.cssText = 'position:fixed;left:12px;bottom:12px;z-index:9999;padding:10px 14px;background:#111;color:#fff;border:1px solid #111;font:14px Arial,sans-serif'
-      document.body.append(link)
-
-      // Append before clicking: mobile Chromium is less reliable with
-      // detached download anchors, especially after asynchronous rendering.
-      try {
-        link.click()
-        setExportStatus('PNG ready')
-        setTimeout(() => {
-          link.remove()
-          URL.revokeObjectURL(fileUrl)
-        }, 8000)
-      } catch (error) {
-        setExportStatus('Tap Download PNG below')
-      }
-    }, 'image/png')
+    setExportStatus('PNG rendering timed out')
+  }, 15000)
+  image.onload = () => {
+    clearTimeout(imageTimeout)
+    try {
+      const scale = 2
+      const canvas = document.createElement('canvas')
+      canvas.width = width * scale
+      canvas.height = height * scale
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('Canvas 2D context is unavailable')
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, canvas.width, canvas.height)
+      context.drawImage(image, 0, 0, canvas.width, canvas.height)
+      URL.revokeObjectURL(url)
+      canvas.toBlob(blob => {
+        try {
+          if (!blob) {
+            setExportStatus('PNG creation failed')
+            return
+          }
+          const fileUrl = URL.createObjectURL(blob)
+          const link = document.createElement('a')
+          link.href = fileUrl
+          link.download = 'hanify-input.png'
+          link.textContent = 'Download PNG'
+          link.style.cssText = 'position:fixed;left:12px;bottom:56px;z-index:9999;padding:10px 14px;background:#111;color:#fff;border:1px solid #111;font:14px Arial,sans-serif'
+          document.body.append(link)
+          link.click()
+          setExportStatus('PNG created. Tap Download PNG if needed.')
+          setTimeout(() => {
+            link.remove()
+            URL.revokeObjectURL(fileUrl)
+          }, 15000)
+        } catch (error) {
+          console.error('[Hanify PNG download]', error)
+          setExportStatus('PNG download failed')
+        }
+      }, 'image/png')
+    } catch (error) {
+      URL.revokeObjectURL(url)
+      console.error('[Hanify PNG render]', error)
+      setExportStatus('PNG rendering failed')
+    }
   }
   image.onerror = () => {
+    clearTimeout(imageTimeout)
     URL.revokeObjectURL(url)
-    setExportStatus('Export failed')
+    setExportStatus('PNG image could not be opened')
   }
   image.src = url
 }
 
 let exportStatusTimer = 0
 function setExportStatus(message) {
+  const indicator = $('#export-status')
   const button = $('#download')
-  if (!button) return
+  if (button) button.title = message
+  if (!indicator) return
   clearTimeout(exportStatusTimer)
-  button.textContent = message
-  button.title = message
+  indicator.textContent = message
+  indicator.hidden = false
   exportStatusTimer = setTimeout(() => {
-    button.textContent = 'PNG ↓'
-    button.title = 'Download the input area as PNG'
-  }, 2200)
+    indicator.hidden = true
+    indicator.textContent = ''
+    if (button) button.title = 'Download the input area as PNG'
+  }, 6000)
 }
 
 function exportCurrentInputPng() {
