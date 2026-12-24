@@ -372,6 +372,9 @@ function removeGlyph(node) {
   if (!node) return false
   const caret = logicalOffsetBeforeNode(node)
   node.remove()
+  // Removing a non-editable glyph can leave the browser selection anchored
+  // to a detached node. Restore it directly without rebuilding the editor.
+  restoreSelection(renderInput, caret)
   setSequence(rawFromEditor(), { caret })
   return true
 }
