@@ -159,6 +159,24 @@ main {
 }
 .glyph svg { display: block; max-width: 100%; overflow: visible; }
 @media (prefers-color-scheme: dark) { .glyph svg { filter: invert(1); } }
+
+#export-status {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  z-index: 10000;
+  max-width: calc(100vw - 24px);
+  padding: 9px 12px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border-strong);
+  background: var(--status-bg);
+  color: var(--page-fg);
+  font: 13px/1.4 Arial, sans-serif;
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-shadow: 0 2px 12px rgba(0,0,0,.12);
+}
+
 [hidden] { display: none !important; }
 
 @media (max-width: 560px) {
