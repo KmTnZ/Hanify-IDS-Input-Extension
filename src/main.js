@@ -128,6 +128,7 @@ async function scheduleRender() {
       node.classList.add('glyph')
       node.setAttribute('width', String(fontSize))
       node.setAttribute('height', String(fontSize))
+      node.style.setProperty('--glyph-size', `${fontSize}px`)
       node.setAttribute('role', 'img')
       node.setAttribute('aria-label', expression)
       preview.append(node)
