@@ -683,6 +683,13 @@ renderInput.addEventListener('keydown', event => {
 rawMode.addEventListener('click', () => setMode('raw'))
 renderMode.addEventListener('click', () => setMode('render'))
 
+// Re-render composed glyphs when the operating-system/browser theme changes.
+// Ordinary text follows the same --page-fg theme color through CSS.
+const colorScheme = window.matchMedia('(prefers-color-scheme: dark)')
+colorScheme.addEventListener?.('change', () => {
+  scheduleRender(selectionOffset(renderInput))
+})
+
 fontSelect.addEventListener('change', () => {
   fontStyle = fontSelect.value
   renderer = null
@@ -793,13 +800,27 @@ function downloadEditorPng() {
   // PNG export is theme-independent: all glyphs and text are solid black.
   clone.style.setProperty('color', '#000')
   clone.style.setProperty('background', 'transparent')
+  // Override copied theme colors throughout the export clone, including
+  // nested spans, so every text run is black regardless of editor theme.
+  for (const element of [clone, ...clone.querySelectorAll('*')]) {
+    element.style.setProperty('color', '#000')
+  }
+  // SVG paint is independent of CSS text color; normalize each glyph's
+  // painted shapes while preserving intentionally unpainted geometry.
   for (const svg of clone.querySelectorAll('[data-ids-glyph] svg')) {
     svg.style.setProperty('color', '#000')
+    svg.setAttribute('fill', '#000')
     for (const shape of svg.querySelectorAll('path, rect, circle, ellipse, polygon, polyline')) {
       const fill = shape.getAttribute('fill')
-      if (fill !== 'none') shape.setAttribute('fill', '#000')
+      if (fill !== 'none') {
+        shape.setAttribute('fill', '#000')
+        shape.style.setProperty('fill', '#000')
+      }
       const stroke = shape.getAttribute('stroke')
-      if (stroke && stroke !== 'none') shape.setAttribute('stroke', '#000')
+      if (stroke && stroke !== 'none') {
+        shape.setAttribute('stroke', '#000')
+        shape.style.setProperty('stroke', '#000')
+      }
     }
   }
 
