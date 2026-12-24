@@ -66,14 +66,43 @@ function rawFromEditor() {
 function selectionOffset(root) {
   const selection = window.getSelection()
   if (!selection || !selection.rangeCount || !root.contains(selection.anchorNode)) return null
-  const range = document.createRange()
-  range.selectNodeContents(root)
-  try {
-    range.setEnd(selection.anchorNode, selection.anchorOffset)
-    return range.toString().length
-  } catch {
-    return null
+  const target = selection.anchorNode
+  const targetOffset = selection.anchorOffset
+  let total = 0
+  let found = false
+
+  const measure = node => {
+    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue?.length || 0
+    if (node.nodeType !== Node.ELEMENT_NODE) return 0
+    if (node.matches?.('[data-ids-glyph]')) return (node.getAttribute('data-raw') || '').length
+    let length = 0
+    for (const child of node.childNodes) length += measure(child)
+    return length
   }
+
+  const visit = node => {
+    if (node === target) {
+      if (node.nodeType === Node.TEXT_NODE) total += Math.min(targetOffset, node.nodeValue?.length || 0)
+      else for (let i = 0; i < targetOffset; i++) total += measure(node.childNodes[i])
+      found = true
+      return
+    }
+    if (node.nodeType === Node.ELEMENT_NODE && node.matches?.('[data-ids-glyph]')) {
+      total += (node.getAttribute('data-raw') || '').length
+      return
+    }
+    if (node.nodeType === Node.TEXT_NODE) {
+      total += node.nodeValue?.length || 0
+      return
+    }
+    for (const child of node.childNodes || []) {
+      visit(child)
+      if (found) return
+    }
+  }
+
+  visit(root)
+  return found ? total : null
 }
 
 function restoreSelection(root, wanted) {
