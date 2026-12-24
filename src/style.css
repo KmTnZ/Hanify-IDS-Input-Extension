@@ -28,7 +28,6 @@ main{position:relative;display:flex;flex:1 1 auto;min-height:0;overflow:hidden;b
 .glyph{display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.12em;line-height:1;width:1em;height:1em;white-space:nowrap;user-select:all;flex:none}
 .glyph svg{display:block;max-width:100%;overflow:visible}
 @media(prefers-color-scheme:dark){.glyph svg{filter:invert(1)}}
-#status{position:absolute;left:0;right:0;bottom:0;z-index:1;min-height:30px;padding:7px 12px;color:var(--muted);font-size:12px;background:var(--status-bg);border-top:1px solid var(--soft-border);pointer-events:none}
 [hidden]{display:none!important}
 @media(max-width:560px){
  .toolbar{gap:6px;padding:6px 8px;min-height:46px}
@@ -38,7 +37,6 @@ main{position:relative;display:flex;flex:1 1 auto;min-height:0;overflow:hidden;b
  #raw-panel{padding:14px 12px 40px}
  #render-panel{padding:14px 12px 40px}
  #raw-input,#render-input{font-size:var(--editor-font-size,28px)}
- #status{font-size:11px;padding:7px 9px}
 }
 @media(max-width:380px){
  .toolbar{gap:4px}

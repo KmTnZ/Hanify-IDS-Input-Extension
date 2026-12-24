@@ -15,7 +15,7 @@ const rawPanel = $('#raw-panel')
 const renderPanel = $('#render-panel')
 const rawInput = $('#raw-input')
 const renderInput = $('#render-input')
-const status = $('#status')
+const status = null
 const rawMode = $('#raw-mode')
 const renderMode = $('#render-mode')
 const fontSelect = $('#font')
@@ -48,7 +48,7 @@ function applyEditorTypography() {
 }
 
 function setStatus(message) {
-  status.textContent = message
+  // Status bar removed; keep internal status updates harmless.
 }
 
 function syncAddress() {
@@ -186,7 +186,7 @@ function makeGlyph(svgText, expression) {
   const parsedSvg = new DOMParser().parseFromString(svgText, 'image/svg+xml')
   const source = parsedSvg.documentElement
   if (source.localName !== 'svg' || parsedSvg.querySelector('parsererror')) {
-    throw new Error('字形 SVG 生成结果无效')
+    throw new Error('Invalid glyph SVG output')
   }
 
   const wrapper = document.createElement('span')
@@ -216,7 +216,7 @@ async function renderRichText(caret = null) {
   const expressions = tokens.filter(token => token.type === 'glyph')
   if (!sequence) {
     renderInput.replaceChildren()
-    setStatus('在这里输入文字或 IDS…')
+    setStatus('Enter text or IDS…')
     return
   }
 
@@ -244,13 +244,13 @@ async function renderRichText(caret = null) {
     renderInput.replaceChildren(fragment)
     restoreSelection(renderInput, caret)
     setStatus(missing
-      ? '已渲染 ' + expressions.length + ' 个字形，' + missing + ' 个部件缺少轮廓数据'
+      ? 'Rendered ' + expressions.length + ' glyphs; ' + missing + ' components have no outline data'
       : expressions.length
-        ? '已渲染 ' + expressions.length + ' 个 IDS 字形'
-        : '文字已保留；尚无完整合法 IDS')
+        ? 'Rendered ' + expressions.length + ' IDS glyphs'
+        : 'Text preserved; no complete valid IDS found')
   } catch (error) {
     if (current === revision) {
-      setStatus('渲染失败：' + (error?.message || String(error)))
+      setStatus('Render failed: ' + (error?.message || String(error)))
       console.error('[Hanify IDS render]', error)
     }
   }
@@ -468,7 +468,7 @@ function downloadEditorPng() {
     URL.revokeObjectURL(url)
     canvas.toBlob(blob => {
       if (!blob) {
-        setStatus('PNG 导出失败')
+        setStatus('PNG export failed')
         return
       }
       const fileUrl = URL.createObjectURL(blob)
@@ -477,12 +477,12 @@ function downloadEditorPng() {
       link.download = 'hanify-input.png'
       link.click()
       setTimeout(() => URL.revokeObjectURL(fileUrl), 1000)
-      setStatus('已导出输入区域 PNG')
+      setStatus('Input area exported as PNG')
     }, 'image/png')
   }
   image.onerror = () => {
     URL.revokeObjectURL(url)
-    setStatus('PNG 导出失败：浏览器无法绘制输入区域')
+    setStatus('PNG export failed: the browser could not render the input area')
   }
   image.src = url
 }
