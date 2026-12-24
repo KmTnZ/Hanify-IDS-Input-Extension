@@ -339,11 +339,40 @@ function adjacentGlyph(direction) {
   return child?.nodeType === Node.ELEMENT_NODE && child.matches('[data-ids-glyph]') ? child : null
 }
 
+function logicalOffsetBeforeNode(targetNode) {
+  let total = 0
+  let found = false
+
+  const visit = node => {
+    if (node === targetNode) {
+      found = true
+      return
+    }
+    if (node.nodeType === Node.TEXT_NODE) {
+      total += node.nodeValue?.length || 0
+      return
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return
+    if (node.matches?.('[data-ids-glyph]')) {
+      total += (node.getAttribute('data-raw') || '').length
+      return
+    }
+    if (node.tagName === 'BR') return
+    for (const child of node.childNodes) {
+      visit(child)
+      if (found) return
+    }
+  }
+
+  visit(renderInput)
+  return found ? total : null
+}
+
 function removeGlyph(node) {
   if (!node) return false
+  const caret = logicalOffsetBeforeNode(node)
   node.remove()
-  const value = rawFromEditor()
-  setSequence(value, { caret: selectionOffset(renderInput) })
+  setSequence(rawFromEditor(), { caret })
   return true
 }
 
@@ -351,12 +380,20 @@ rawInput.addEventListener('input', () => {
   setSequence(rawInput.value, { render: false })
 })
 
-renderInput.addEventListener('click', event => {
+renderInput.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return
   const target = event.target instanceof Element ? event.target : event.target?.parentElement
   const glyph = target?.closest?.('[data-ids-glyph]')
   if (!glyph) return
+  // Set the logical caret before the browser handles a non-editable SVG span.
+  // This runs for mouse, pen and touch, before the subsequent click event.
   event.preventDefault()
   placeCaretAtGlyphSide(glyph, event.clientX)
+})
+
+renderInput.addEventListener('click', event => {
+  const target = event.target instanceof Element ? event.target : event.target?.parentElement
+  if (target?.closest?.('[data-ids-glyph]')) event.preventDefault()
 })
 
 renderInput.addEventListener('input', () => {

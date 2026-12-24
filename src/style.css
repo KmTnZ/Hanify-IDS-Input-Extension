@@ -24,7 +24,7 @@ main{position:relative;display:flex;flex:1 1 auto;min-height:0;overflow:hidden;b
 #raw-input{display:block;width:100%;height:100%;resize:none;border:0;outline:0;padding:0;font-family:var(--editor-font-family,"Noto Sans SC",sans-serif);font-size:var(--editor-font-size,28px);font-weight:400;line-height:1.7;background:transparent}
 #render-panel{display:flex;align-items:stretch;padding:18px 20px 42px;overflow:auto}
 #render-input{display:block;flex:1 0 auto;min-height:100%;width:100%;outline:0;border:0;padding:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;font-family:var(--editor-font-family,"Noto Sans SC",sans-serif);font-size:var(--editor-font-size,28px);font-weight:400;line-height:1.8;background:transparent}
-#render-input:empty:before{content:"在这里输入文字或 IDS…";color:var(--placeholder);pointer-events:none}
+#render-input:empty:before{content:"Enter text or IDS…";color:var(--placeholder);pointer-events:none}
 .glyph{display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.12em;line-height:1;width:1em;height:1em;white-space:nowrap;user-select:all;flex:none}
 .glyph svg{display:block;max-width:100%;overflow:visible}
 @media(prefers-color-scheme:dark){.glyph svg{filter:invert(1)}}
