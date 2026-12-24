@@ -58,6 +58,19 @@ function syncAddress() {
   history.replaceState(null, '', url)
 }
 
+function normalizeEditorDom() {
+  // Mobile contenteditable engines may wrap the remaining text in block
+  // elements or leave placeholder BR nodes after deletion. Neither represents
+  // a logical newline in this editor: explicit newlines are text nodes.
+  for (const br of renderInput.querySelectorAll('br')) br.remove()
+  const blocks = [...renderInput.querySelectorAll('div, p')]
+  for (const block of blocks) {
+    if (!block.isConnected || block === renderInput) continue
+    block.replaceWith(...block.childNodes)
+  }
+  renderInput.normalize()
+}
+
 function rawFromEditor() {
   let value = ''
   const walk = node => {
@@ -443,6 +456,8 @@ renderInput.addEventListener('click', event => {
 renderInput.addEventListener('input', () => {
   if (composing) return
   const caret = selectionOffset(renderInput)
+  normalizeEditorDom()
+  restoreSelection(renderInput, caret)
   setSequence(rawFromEditor(), { caret })
 })
 
@@ -450,6 +465,8 @@ renderInput.addEventListener('compositionstart', () => { composing = true })
 renderInput.addEventListener('compositionend', () => {
   composing = false
   const caret = selectionOffset(renderInput)
+  normalizeEditorDom()
+  restoreSelection(renderInput, caret)
   setSequence(rawFromEditor(), { caret })
 })
 
@@ -458,6 +475,8 @@ renderInput.addEventListener('paste', event => {
   const text = event.clipboardData?.getData('text/plain') || ''
   insertPlainText(text)
   const caret = selectionOffset(renderInput)
+  normalizeEditorDom()
+  restoreSelection(renderInput, caret)
   setSequence(rawFromEditor(), { caret })
 })
 
