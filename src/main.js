@@ -433,6 +433,33 @@ function removeGlyph(node) {
   return true
 }
 
+function removeFinalInterGlyphCharacter(direction) {
+  const selection = window.getSelection()
+  if (!selection?.rangeCount || !selection.isCollapsed) return false
+
+  const range = selection.getRangeAt(0)
+  const node = range.startContainer
+  const offset = range.startOffset
+  if (node.nodeType !== Node.TEXT_NODE || (node.nodeValue || '').length !== 1) return false
+  if ((direction < 0 && offset !== 1) || (direction > 0 && offset !== 0)) return false
+
+  const previous = node.previousSibling
+  const next = node.nextSibling
+  const isGlyph = sibling => sibling?.nodeType === Node.ELEMENT_NODE &&
+    sibling.matches?.('[data-ids-glyph]')
+  if (!isGlyph(previous) || !isGlyph(next)) return false
+
+  // Android contenteditable may turn the final character between two
+  // non-editable inline glyphs into a paragraph boundary when native deletion
+  // runs. Remove that one-character text node ourselves instead.
+  const caret = logicalOffsetBeforeNode(node)
+  node.remove()
+  normalizeEditorDom()
+  restoreSelection(renderInput, caret)
+  setSequence(rawFromEditor(), { caret })
+  return true
+}
+
 rawInput.addEventListener('input', () => {
   setSequence(rawInput.value, { render: false })
 })
@@ -492,12 +519,20 @@ renderInput.addEventListener('beforeinput', event => {
   }
 
   if (event.inputType === 'deleteContentBackward') {
+    if (removeFinalInterGlyphCharacter(-1)) {
+      event.preventDefault()
+      return
+    }
     const glyph = adjacentGlyph(-1)
     if (glyph) {
       event.preventDefault()
       removeGlyph(glyph)
     }
   } else if (event.inputType === 'deleteContentForward') {
+    if (removeFinalInterGlyphCharacter(1)) {
+      event.preventDefault()
+      return
+    }
     const glyph = adjacentGlyph(1)
     if (glyph) {
       event.preventDefault()
