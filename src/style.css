@@ -158,7 +158,6 @@ main {
   flex: none;
 }
 .glyph svg { display: block; max-width: 100%; overflow: visible; }
-@media (prefers-color-scheme: dark) { .glyph svg { filter: invert(1); } }
 
 #export-status {
   position: fixed;
