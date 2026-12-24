@@ -1,26 +1,31 @@
 # Hanify IDS Input Extension
 
-A minimal Raw / Render shell around the IDS Workshop editor.
+A small, personal IDS input and glyph-rendering tool. The interface is built for Hanify; IDS parsing and glyph composition are delegated to the upstream open-source projects.
 
-## How it works
+## Features
 
-- **Render** embeds the official IDS Workshop editor at `https://ids.mkpo.li/editor.html`.
-- **Raw** exposes the current IDS expression in a plain text field.
-- The host listens for the documented `ids-input:sequence` message and keeps the raw expression and the page URL in sync.
-- Switching back to Render opens the same expression in the upstream editor through its documented `?ids=` parameter.
+- Raw and Render input modes.
+- IDS parsing and glyph composition using `ids-input` and `@han-compose/composer`.
+- Sans (黑体), Serif (宋体), Fangsong (仿宋) and Regular Kai (楷体) composer faces.
+- Adjustable glyph size.
+- PNG export of the rendered glyph only; the page UI is not included.
 
-The parser, IDS tree editor, component data and glyph composition are deliberately delegated to IDS Workshop / `ids-input` and its `han-compose` engine. This avoids maintaining a second, incomplete IDS grammar or inventing a separate glyph-layout algorithm.
+## Development
 
-## Upstream references
+Requires Node.js 22 or newer.
 
-- [ids-input source repository](https://github.com/mkpoli/ids-input)
-- [IDS Workshop](https://ids.mkpo.li/)
-- [Embedding documentation](https://github.com/mkpoli/ids-input#embedding-the-workshop)
+```sh
+npm install
+npm run dev
+npm run build
+npm run preview
+```
 
-## Local use
+GitHub Pages is built with Vite and deployed from the `dist/` directory by GitHub Actions.
 
-This is a static page. Open `index.html` through a local HTTP server or deploy it with GitHub Pages. The Render mode requires an internet connection and the upstream IDS Workshop to be available.
+## Upstream projects and licences
 
-## Current integration boundary
+- [mkpoli/ids-input](https://github.com/mkpoli/ids-input) — MIT.
+- [mkpoli/han-compose](https://github.com/mkpoli/han-compose) — MIT.
 
-The upstream editor is embedded as an isolated frame. The host can exchange IDS text using the documented `postMessage` protocol, but cannot inspect or restyle the editor's internal DOM or SVG across origins. The Raw / Render shell therefore does not claim to expose the upstream drawing as a host-owned inline SVG. A later integration that needs direct SVG export or atomic host-side glyph tokens should use the upstream package / composer APIs directly rather than scraping the frame.
+The upstream projects include third-party datasets and font-derived outlines with their own terms. Their notices remain applicable; see the upstream [IDS data notices](https://github.com/mkpoli/ids-input/blob/main/data/README.md) and [font notices](https://github.com/mkpoli/ids-input/blob/main/fonts/README.md). Personal, non-commercial use does not replace those attribution and licence conditions.
