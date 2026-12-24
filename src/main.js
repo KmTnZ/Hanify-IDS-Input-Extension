@@ -94,6 +94,51 @@ function rawFromEditor() {
   return value
 }
 
+function rawFromFragment(root) {
+  let value = ''
+  const walk = node => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      value += node.nodeValue || ''
+      return
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return
+    if (node.matches?.('[data-ids-glyph]')) {
+      value += node.getAttribute('data-raw') || ''
+      return
+    }
+    if (node.tagName === 'BR') {
+      value += '\\n'
+      return
+    }
+    for (const child of node.childNodes) walk(child)
+  }
+  for (const child of root.childNodes) walk(child)
+  return value
+}
+
+function selectedRawText() {
+  const selection = window.getSelection()
+  if (!selection?.rangeCount || selection.isCollapsed) return ''
+  return rawFromFragment(selection.getRangeAt(0).cloneContents())
+}
+
+function handleEditorCopy(event, cut = false) {
+  const selection = window.getSelection()
+  if (!selection?.rangeCount || selection.isCollapsed) return
+  const range = selection.getRangeAt(0)
+  if (!renderInput.contains(range.commonAncestorContainer)) return
+  const raw = selectedRawText()
+  event.preventDefault()
+  event.clipboardData?.setData('text/plain', raw)
+  if (cut) {
+    const caret = selectionOffset(renderInput)
+    range.deleteContents()
+    normalizeEditorDom()
+    restoreSelection(renderInput, caret)
+    setSequence(rawFromEditor(), { caret })
+  }
+}
+
 function selectionOffset(root) {
   const selection = window.getSelection()
   if (!selection || !selection.rangeCount || (selection.anchorNode !== root && !root.contains(selection.anchorNode))) return null
@@ -204,7 +249,7 @@ function makeGlyph(svgText, expression) {
 
   const wrapper = document.createElement('span')
   wrapper.className = 'glyph'
-  wrapper.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.12em;line-height:1;width:1em;height:1em;white-space:nowrap;user-select:none;-webkit-user-select:none;flex:none'
+  wrapper.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.12em;line-height:1;width:1em;height:1em;white-space:nowrap;user-select:all;-webkit-user-select:all;flex:none'
   wrapper.contentEditable = 'false'
   wrapper.dataset.idsGlyph = 'true'
   wrapper.dataset.raw = expression
@@ -464,21 +509,11 @@ rawInput.addEventListener('input', () => {
   setSequence(rawInput.value, { render: false })
 })
 
-renderInput.addEventListener('pointerdown', event => {
-  if (event.button !== 0) return
-  const target = event.target instanceof Element ? event.target : event.target?.parentElement
-  const glyph = target?.closest?.('[data-ids-glyph]')
-  if (!glyph) return
-  // Set the logical caret before the browser handles a non-editable SVG span.
-  // This runs for mouse, pen and touch, before the subsequent click event.
-  event.preventDefault()
-  placeCaretAtGlyphSide(glyph, event.clientX)
-})
+// Leave pointer selection to the browser so non-editable IDS glyphs can be
+// selected atomically alongside ordinary text.
 
-renderInput.addEventListener('click', event => {
-  const target = event.target instanceof Element ? event.target : event.target?.parentElement
-  if (target?.closest?.('[data-ids-glyph]')) event.preventDefault()
-})
+renderInput.addEventListener('copy', event => handleEditorCopy(event, false))
+renderInput.addEventListener('cut', event => handleEditorCopy(event, true))
 
 renderInput.addEventListener('input', () => {
   if (composing) return
