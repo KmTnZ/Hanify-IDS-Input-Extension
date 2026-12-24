@@ -261,11 +261,51 @@ function scheduleRender(caret = null) {
   renderTimer = setTimeout(() => renderRichText(caret), 0)
 }
 
+function editorGlyphSignature() {
+  const signature = []
+  let offset = 0
+
+  const visit = node => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      offset += node.nodeValue?.length || 0
+      return
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return
+    if (node.matches?.('[data-ids-glyph]')) {
+      const raw = node.getAttribute('data-raw') || ''
+      signature.push([offset, raw])
+      offset += raw.length
+      return
+    }
+    if (node.tagName === 'BR') return
+    for (const child of node.childNodes) visit(child)
+  }
+
+  for (const child of renderInput.childNodes) visit(child)
+  return signature
+}
+
+function expectedGlyphSignature(value) {
+  const signature = []
+  let offset = 0
+  for (const token of scanIdsText(value)) {
+    if (token.type === 'glyph') signature.push([offset, token.value])
+    offset += token.value.length
+  }
+  return signature
+}
+
+function sameGlyphSignature(left, right) {
+  return left.length === right.length && left.every((item, index) =>
+    item[0] === right[index][0] && item[1] === right[index][1]
+  )
+}
+
 function setSequence(value, { render = true, caret = null } = {}) {
-  sequence = value
+  const glyphsChanged = !sameGlyphSignature(editorGlyphSignature(), expectedGlyphSignature(value))\n  sequence = value
   rawInput.value = value
   syncAddress()
-  if (render && mode === 'render') scheduleRender(caret)
+  if (render && mode === 'render' && glyphsChanged) scheduleRender(caret)
 }
 
 function setMode(next) {
