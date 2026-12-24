@@ -1,4 +1,5 @@
 import './style.css'
+import html2canvas from 'html2canvas'
 import { scanIdsText } from './ids-scanner.js'
 import { composerPreview, drawingSvg } from '@han-compose/composer'
 import ComposerWorker from '@han-compose/composer/worker?worker'
@@ -791,64 +792,45 @@ function downloadEditorPng() {
   clone.style.setProperty('color', '#111')
   clone.style.setProperty('background', '#fff')
 
-  const markup = new XMLSerializer().serializeToString(clone)
-  const html = '<div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;width:' + width + 'px;height:' + height + 'px;overflow:hidden;background:#fff;font-family:' + style.fontFamily + ';font-size:' + style.fontSize + ';line-height:' + style.lineHeight + '"><div style="transform:translate(' + (-cropLeft + box.left) + 'px,' + (-cropTop + box.top) + 'px);transform-origin:top left;width:' + availableWidth + 'px">' + markup + '</div></div>'
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="' + width + '" height="' + height + '"><foreignObject width="' + width + '" height="' + height + '">' + html + '</foreignObject></svg>'
-  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }))
-  const image = new Image()
-  const imageTimeout = setTimeout(() => {
-    URL.revokeObjectURL(url)
-    setExportStatus('PNG rendering timed out')
-  }, 15000)
-  image.onload = () => {
-    clearTimeout(imageTimeout)
-    try {
-      const scale = 2
-      const canvas = document.createElement('canvas')
-      canvas.width = width * scale
-      canvas.height = height * scale
-      const context = canvas.getContext('2d')
-      if (!context) throw new Error('Canvas 2D context is unavailable')
-      context.fillStyle = '#fff'
-      context.fillRect(0, 0, canvas.width, canvas.height)
-      context.drawImage(image, 0, 0, canvas.width, canvas.height)
-      URL.revokeObjectURL(url)
-      canvas.toBlob(blob => {
-        try {
-          if (!blob) {
-            setExportStatus('PNG creation failed')
-            return
-          }
-          const fileUrl = URL.createObjectURL(blob)
-          const link = document.createElement('a')
-          link.href = fileUrl
-          link.download = 'hanify-input.png'
-          link.textContent = 'Download PNG'
-          link.style.cssText = 'position:fixed;left:12px;bottom:56px;z-index:9999;padding:10px 14px;background:#111;color:#fff;border:1px solid #111;font:14px Arial,sans-serif'
-          document.body.append(link)
-          link.click()
-          setExportStatus('PNG created. Tap Download PNG if needed.')
-          setTimeout(() => {
-            link.remove()
-            URL.revokeObjectURL(fileUrl)
-          }, 15000)
-        } catch (error) {
-          console.error('[Hanify PNG download]', error)
-          setExportStatus('PNG download failed')
-        }
-      }, 'image/png')
-    } catch (error) {
-      URL.revokeObjectURL(url)
-      console.error('[Hanify PNG render]', error)
-      setExportStatus('PNG rendering failed')
-    }
-  }
-  image.onerror = () => {
-    clearTimeout(imageTimeout)
-    URL.revokeObjectURL(url)
-    setExportStatus('PNG image could not be opened')
-  }
-  image.src = url
+  // Render the cloned DOM directly with html2canvas. This avoids SVG
+  // foreignObject image decoding, which can fail on Android Chromium.
+  const exportRoot = document.createElement('div')
+  exportRoot.style.cssText = 'position:fixed;left:-100000px;top:0;z-index:-1;overflow:hidden;width:' + width + 'px;height:' + height + 'px;background:#fff;pointer-events:none'
+  const content = document.createElement('div')
+  content.style.cssText = 'position:absolute;left:' + (box.left - cropLeft) + 'px;top:' + (box.top - cropTop) + 'px;width:' + availableWidth + 'px;height:' + height + 'px;overflow:visible'
+  content.append(clone)
+  exportRoot.append(content)
+  document.body.append(exportRoot)
+
+  html2canvas(exportRoot, {
+    backgroundColor: '#fff',
+    scale: 2,
+    width,
+    height,
+    logging: false,
+    useCORS: true
+  }).then(canvas => new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Canvas PNG encoding returned no data')), 'image/png')
+  })).then(blob => {
+    const fileUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = fileUrl
+    link.download = 'hanify-input.png'
+    link.textContent = 'Download PNG'
+    link.style.cssText = 'position:fixed;left:12px;bottom:56px;z-index:9999;padding:10px 14px;background:#111;color:#fff;border:1px solid #111;font:14px Arial,sans-serif'
+    document.body.append(link)
+    link.click()
+    setExportStatus('PNG created. Tap Download PNG if needed.')
+    setTimeout(() => {
+      link.remove()
+      URL.revokeObjectURL(fileUrl)
+    }, 15000)
+  }).catch(error => {
+    console.error('[Hanify PNG export]', error)
+    setExportStatus('PNG export failed: ' + (error?.message || 'unknown error'))
+  }).finally(() => {
+    exportRoot.remove()
+  })
 }
 
 let exportStatusTimer = 0
