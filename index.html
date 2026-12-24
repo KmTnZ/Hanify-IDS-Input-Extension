@@ -21,7 +21,7 @@
         </select>
       </label>
       <label class="control"><span>字号</span><input id="font-size" type="number" min="16" max="512" step="4" value="128" aria-label="字形字号"></label>
-      <button id="download" type="button" title="下载渲染区域 PNG">PNG ↓</button>
+      <button id="download" type="button" title="下载整个输入区域 PNG">PNG ↓</button>
     </header>
     <main>
       <section id="raw-panel" hidden>
@@ -29,7 +29,6 @@
       </section>
       <section id="render-panel">
         <div id="render-input" role="textbox" aria-label="文字与 IDS 输入区域" contenteditable="true" spellcheck="false" aria-multiline="true"></div>
-        <div id="preview" aria-live="polite"></div>
       </section>
       <footer id="status" aria-live="polite">在编辑区域输入文字或 IDS</footer>
     </main>
