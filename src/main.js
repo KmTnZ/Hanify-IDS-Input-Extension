@@ -82,7 +82,7 @@ function rawFromEditor() {
 
 function selectionOffset(root) {
   const selection = window.getSelection()
-  if (!selection || !selection.rangeCount || !root.contains(selection.anchorNode)) return null
+  if (!selection || !selection.rangeCount || (selection.anchorNode !== root && !root.contains(selection.anchorNode))) return null
   const target = selection.anchorNode
   const targetOffset = selection.anchorOffset
   let total = 0
@@ -190,7 +190,7 @@ function makeGlyph(svgText, expression) {
 
   const wrapper = document.createElement('span')
   wrapper.className = 'glyph'
-  wrapper.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.12em;line-height:1;width:1em;height:1em;white-space:nowrap;user-select:all;flex:none'
+  wrapper.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.12em;line-height:1;width:1em;height:1em;white-space:nowrap;user-select:none;-webkit-user-select:none;flex:none'
   wrapper.contentEditable = 'false'
   wrapper.dataset.idsGlyph = 'true'
   wrapper.dataset.raw = expression
@@ -300,6 +300,21 @@ function insertPlainText(text) {
   selection.addRange(range)
 }
 
+function placeCaretAtGlyphSide(glyph, clientX) {
+  if (!glyph || !renderInput.contains(glyph)) return false
+  const rect = glyph.getBoundingClientRect()
+  const placeAfter = clientX >= rect.left + rect.width / 2
+  renderInput.focus({ preventScroll: true })
+  const range = document.createRange()
+  if (placeAfter) range.setStartAfter(glyph)
+  else range.setStartBefore(glyph)
+  range.collapse(true)
+  const selection = window.getSelection()
+  selection?.removeAllRanges()
+  selection?.addRange(range)
+  return true
+}
+
 function adjacentGlyph(direction) {
   const selection = window.getSelection()
   if (!selection?.rangeCount || !selection.isCollapsed) return null
@@ -333,6 +348,14 @@ function removeGlyph(node) {
 
 rawInput.addEventListener('input', () => {
   setSequence(rawInput.value, { render: false })
+})
+
+renderInput.addEventListener('click', event => {
+  const target = event.target instanceof Element ? event.target : event.target?.parentElement
+  const glyph = target?.closest?.('[data-ids-glyph]')
+  if (!glyph) return
+  event.preventDefault()
+  placeCaretAtGlyphSide(glyph, event.clientX)
 })
 
 renderInput.addEventListener('input', () => {
