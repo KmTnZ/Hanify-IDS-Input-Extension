@@ -158,7 +158,7 @@ function restoreSelection(root, wanted) {
 
 function getRenderer() {
   if (!renderer) {
-    renderer = composerPreview({ base: COMPOSER_BASES[fontStyle], fontStyle, separate: true, worker: () => new ComposerWorker() })
+    renderer = composerPreview({ base: COMPOSER_BASES[fontStyle], fontStyle, separate: false, worker: () => new ComposerWorker() })
     renderer.warm()
   }
   return renderer
