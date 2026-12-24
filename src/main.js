@@ -110,46 +110,51 @@ function restoreSelection(root, wanted) {
   const selection = window.getSelection()
   if (!selection) return
   let remaining = wanted
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
-    acceptNode(node) {
-      if (node.nodeType === Node.ELEMENT_NODE && node.matches?.('[data-ids-glyph]')) return NodeFilter.FILTER_ACCEPT
-      if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT
-      return NodeFilter.FILTER_SKIP
-    }
-  })
-  let node
-  while ((node = walker.nextNode())) {
-    if (node.nodeType === Node.ELEMENT_NODE) {
+  let placed = false
+
+  const place = (node, offset) => {
+    const range = document.createRange()
+    range.setStart(node, offset)
+    range.collapse(true)
+    selection.removeAllRanges()
+    selection.addRange(range)
+    placed = true
+  }
+
+  const visit = node => {
+    if (node.nodeType === Node.ELEMENT_NODE && node.matches?.('[data-ids-glyph]')) {
       const length = (node.getAttribute('data-raw') || '').length
-      if (remaining <= length) {
+      if (remaining < length) {
         const range = document.createRange()
         range.setStartBefore(node)
         range.collapse(true)
         selection.removeAllRanges()
         selection.addRange(range)
-        return
-      }
-      remaining -= length
-      continue
-    }
-    const length = node.nodeValue?.length || 0
-    if (remaining <= length) {
-      const range = document.createRange()
-      range.setStart(node, remaining)
-      range.collapse(true)
-      selection.removeAllRanges()
-      selection.addRange(range)
+        placed = true
+      } else remaining -= length
       return
     }
-    remaining -= length
+    if (node.nodeType === Node.TEXT_NODE) {
+      const length = node.nodeValue?.length || 0
+      if (remaining <= length) place(node, remaining)
+      else remaining -= length
+      return
+    }
+    for (const child of node.childNodes || []) {
+      visit(child)
+      if (placed) return
+    }
   }
-  const range = document.createRange()
-  range.selectNodeContents(root)
-  range.collapse(false)
-  selection.removeAllRanges()
-  selection.addRange(range)
-}
 
+  visit(root)
+  if (!placed) {
+    const range = document.createRange()
+    range.selectNodeContents(root)
+    range.collapse(false)
+    selection.removeAllRanges()
+    selection.addRange(range)
+  }
+}
 function isAllowedOperandTree(tree) {
   return leaves(tree).every(({ char }) => {
     if (char == null) return false
