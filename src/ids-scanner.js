@@ -1,4 +1,4 @@
-import { parse, descriptionEnd, OPERATORS, leaves, isCustom } from 'ids-input'
+import { parse, descriptionEnd, readingOf, OPERATORS, leaves, isCustom } from 'ids-input'
 
 const OPERATOR_SET = new Set(OPERATORS.map(([operator]) => operator))
 
@@ -37,15 +37,31 @@ export function scanIdsText(text) {
       continue
     }
 
-    const expression = chars.slice(index, end).join('')
-    const parsed = parse(expression)
+    let expressionEnd = end
+    let expression = chars.slice(index, expressionEnd).join('')
+    let parsed = parse(expression)
+
+    // Prefer a complete zi.tools variant reading where a component's variant identifier
+    // extends beyond the default parser boundary.
+    for (let cursor = end; cursor < chars.length && cursor - index < 64; cursor++) {
+      const char = chars[cursor]
+      if (/\s/u.test(char) || /\p{P}/u.test(char)) break
+      const extended = chars.slice(index, cursor + 1).join('')
+      const candidate = parse(extended)
+      if (!candidate.problem && candidate.tree != null && readingOf(extended) === 'variant' && isAllowedOperandTree(candidate.tree)) {
+        expressionEnd = cursor + 1
+        expression = extended
+        parsed = candidate
+      }
+    }
+
     if (!parsed.problem && parsed.tree != null && !/\s/u.test(expression) && isAllowedOperandTree(parsed.tree)) {
       const startOffset = offsets[index]
-      const endOffset = offsets[end]
+      const endOffset = offsets[expressionEnd]
       if (startOffset > plainStart) tokens.push({ type: 'text', value: text.slice(plainStart, startOffset) })
       tokens.push({ type: 'glyph', value: expression })
       plainStart = endOffset
-      index = end
+      index = expressionEnd
     } else {
       index++
     }
