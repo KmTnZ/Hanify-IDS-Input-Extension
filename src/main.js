@@ -302,7 +302,8 @@ function sameGlyphSignature(left, right) {
 }
 
 function setSequence(value, { render = true, caret = null } = {}) {
-  const glyphsChanged = !sameGlyphSignature(editorGlyphSignature(), expectedGlyphSignature(value))\n  sequence = value
+  const glyphsChanged = !sameGlyphSignature(editorGlyphSignature(), expectedGlyphSignature(value))
+  sequence = value
   rawInput.value = value
   syncAddress()
   if (render && mode === 'render' && glyphsChanged) scheduleRender(caret)
