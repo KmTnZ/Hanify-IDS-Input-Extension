@@ -1,5 +1,5 @@
 import './style.css'
-import { parse, write } from 'ids-input'
+import { parse, descriptionEnd, OPERATORS, leaves, isCustom } from 'ids-input'
 import { composerPreview, drawingSvg } from '@han-compose/composer'
 
 const COMPOSER_BASES = {
@@ -14,26 +14,24 @@ const rawPanel = $('#raw-panel')
 const renderPanel = $('#render-panel')
 const rawInput = $('#raw-input')
 const renderInput = $('#render-input')
-const preview = $('#preview')
 const status = $('#status')
 const rawMode = $('#raw-mode')
 const renderMode = $('#render-mode')
 const fontSelect = $('#font')
 const sizeInput = $('#font-size')
+const OPERATOR_SET = new Set(OPERATORS.map(([op]) => op))
 
 let mode = 'render'
 let sequence = new URLSearchParams(location.search).get('ids') || ''
-let fontStyle = 'sans'
-let fontSize = 128
+let fontStyle = fontSelect.value
+let fontSize = Number(sizeInput.value) || 128
 let renderer = null
 let revision = 0
-let lastSvgs = []
 let composing = false
+let renderTimer = 0
 
-function expressionsOf(text) {
-  // A text field may contain several independent IDS expressions. The IDS grammar itself
-  // does not use whitespace as an operand, so whitespace is a safe expression separator.
-  return text.trim().split(/[\s\u3000]+/u).filter(Boolean)
+function setStatus(message) {
+  status.textContent = message
 }
 
 function syncAddress() {
@@ -43,12 +41,227 @@ function syncAddress() {
   history.replaceState(null, '', url)
 }
 
-function setSequence(value, render = true) {
+function rawFromEditor() {
+  let value = ''
+  const walk = node => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      value += node.nodeValue || ''
+      return
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return
+    if (node.matches?.('[data-ids-glyph]')) {
+      value += node.getAttribute('data-raw') || ''
+      return
+    }
+    if (node.tagName === 'BR') {
+      value += '\n'
+      return
+    }
+    for (const child of node.childNodes) walk(child)
+  }
+  for (const child of renderInput.childNodes) walk(child)
+  return value
+}
+
+function selectionOffset(root) {
+  const selection = window.getSelection()
+  if (!selection || !selection.rangeCount || !root.contains(selection.anchorNode)) return null
+  const range = document.createRange()
+  range.selectNodeContents(root)
+  try {
+    range.setEnd(selection.anchorNode, selection.anchorOffset)
+    return range.toString().length
+  } catch {
+    return null
+  }
+}
+
+function restoreSelection(root, wanted) {
+  if (wanted == null) return
+  const selection = window.getSelection()
+  if (!selection) return
+  let remaining = wanted
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+    acceptNode(node) {
+      if (node.nodeType === Node.ELEMENT_NODE && node.matches?.('[data-ids-glyph]')) return NodeFilter.FILTER_ACCEPT
+      if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT
+      return NodeFilter.FILTER_SKIP
+    }
+  })
+  let node
+  while ((node = walker.nextNode())) {
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      const length = (node.getAttribute('data-raw') || '').length
+      if (remaining <= length) {
+        const range = document.createRange()
+        range.setStartBefore(node)
+        range.collapse(true)
+        selection.removeAllRanges()
+        selection.addRange(range)
+        return
+      }
+      remaining -= length
+      continue
+    }
+    const length = node.nodeValue?.length || 0
+    if (remaining <= length) {
+      const range = document.createRange()
+      range.setStart(node, remaining)
+      range.collapse(true)
+      selection.removeAllRanges()
+      selection.addRange(range)
+      return
+    }
+    remaining -= length
+  }
+  const range = document.createRange()
+  range.selectNodeContents(root)
+  range.collapse(false)
+  selection.removeAllRanges()
+  selection.addRange(range)
+}
+
+function isAllowedOperandTree(tree) {
+  return leaves(tree).every(({ char }) => {
+    if (char == null) return false
+    if (isCustom(char)) return true
+    if (/\s/u.test(char)) return false
+    if (/^[A-Za-z0-9]$/u.test(char)) return false
+    if (/\p{P}/u.test(char)) return false
+    return true
+  })
+}
+
+function scanText(text) {
+  const chars = [...text]
+  const offsets = [0]
+  for (const char of chars) offsets.push(offsets[offsets.length - 1] + char.length)
+  const tokens = []
+  let plainStart = 0
+  let index = 0
+
+  while (index < chars.length) {
+    if (!OPERATOR_SET.has(chars[index])) {
+      index++
+      continue
+    }
+
+    const end = descriptionEnd(chars, index)
+    if (end <= index) {
+      index++
+      continue
+    }
+
+    const expression = chars.slice(index, end).join('')
+    const parsed = parse(expression)
+    const hasWhitespace = /\s/u.test(expression)
+    if (!parsed.problem && parsed.tree != null && !hasWhitespace && isAllowedOperandTree(parsed.tree)) {
+      const startOffset = offsets[index]
+      const endOffset = offsets[end]
+      if (startOffset > plainStart) {
+        tokens.push({ type: 'text', value: text.slice(plainStart, startOffset) })
+      }
+      tokens.push({ type: 'glyph', value: expression })
+      plainStart = endOffset
+      index = end
+    } else {
+      index++
+    }
+  }
+
+  if (plainStart < text.length) tokens.push({ type: 'text', value: text.slice(plainStart) })
+  return tokens
+}
+
+function getRenderer() {
+  if (!renderer) {
+    renderer = composerPreview({ base: COMPOSER_BASES[fontStyle], fontStyle, separate: false })
+    renderer.warm()
+  }
+  return renderer
+}
+
+function makeGlyph(svgText, expression) {
+  const parsedSvg = new DOMParser().parseFromString(svgText, 'image/svg+xml')
+  const source = parsedSvg.documentElement
+  if (source.localName !== 'svg' || parsedSvg.querySelector('parsererror')) {
+    throw new Error('字形 SVG 生成结果无效')
+  }
+
+  const wrapper = document.createElement('span')
+  wrapper.className = 'glyph'
+  wrapper.contentEditable = 'false'
+  wrapper.dataset.idsGlyph = 'true'
+  wrapper.dataset.raw = expression
+  wrapper.setAttribute('role', 'img')
+  wrapper.setAttribute('aria-label', expression)
+
+  const svg = document.importNode(source, true)
+  svg.setAttribute('width', String(fontSize))
+  svg.setAttribute('height', String(fontSize))
+  svg.style.width = fontSize + 'px'
+  svg.style.height = fontSize + 'px'
+  wrapper.append(svg)
+  return wrapper
+}
+
+async function renderRichText(caret = null) {
+  const current = ++revision
+  const tokens = scanText(sequence)
+  const fragment = document.createDocumentFragment()
+  const expressions = tokens.filter(token => token.type === 'glyph')
+  if (!sequence) {
+    renderInput.replaceChildren()
+    setStatus('在这里输入文字或 IDS…')
+    return
+  }
+
+  try {
+    let missing = 0
+    const draw = expressions.length ? getRenderer() : null
+    for (const token of tokens) {
+      if (current !== revision) return
+      if (token.type === 'text') {
+        fragment.append(document.createTextNode(token.value))
+        continue
+      }
+      const drawing = await draw(token.value)
+      if (current !== revision) return
+      if (drawing.missing?.length) missing += drawing.missing.length
+      const svgText = drawingSvg(drawing, {
+        size: fontSize,
+        ink: '#111111',
+        background: null
+      })
+      fragment.append(makeGlyph(svgText, token.value))
+    }
+
+    if (current !== revision) return
+    renderInput.replaceChildren(fragment)
+    restoreSelection(renderInput, caret)
+    setStatus(missing
+      ? '已渲染 ' + expressions.length + ' 个字形，' + missing + ' 个部件缺少轮廓数据'
+      : expressions.length
+        ? '已渲染 ' + expressions.length + ' 个 IDS 字形'
+        : '文字已保留；尚无完整合法 IDS')
+  } catch (error) {
+    if (current === revision) {
+      setStatus('渲染失败：' + (error?.message || String(error)))
+      console.error('[Hanify IDS render]', error)
+    }
+  }
+}
+
+function scheduleRender(caret = null) {
+  clearTimeout(renderTimer)
+  renderTimer = setTimeout(() => renderRichText(caret), 0)
+}
+
+function setSequence(value, { render = true, caret = null } = {}) {
   sequence = value
   rawInput.value = value
-  if (renderInput.textContent !== value) renderInput.textContent = value
   syncAddress()
-  if (render) scheduleRender()
+  if (render && mode === 'render') scheduleRender(caret)
 }
 
 function setMode(next) {
@@ -64,145 +277,101 @@ function setMode(next) {
     rawInput.setSelectionRange(sequence.length, sequence.length)
   } else {
     renderInput.focus()
-    scheduleRender()
+    scheduleRender(sequence.length)
   }
 }
 
-function setStatus(message) {
-  status.textContent = message
-}
-
-function getRenderer() {
-  if (!renderer) {
-    const base = COMPOSER_BASES[fontStyle]
-    renderer = composerPreview({ base, fontStyle, separate: false })
-    renderer.warm()
-  }
-  return renderer
-}
-
-async function scheduleRender() {
-  const current = ++revision
-  preview.replaceChildren()
-  lastSvgs = []
-
-  const expressions = expressionsOf(sequence)
-  if (!expressions.length) {
-    setStatus('输入 IDS 序列以生成字形')
+function insertPlainText(text) {
+  const selection = window.getSelection()
+  if (!selection?.rangeCount) {
+    renderInput.append(document.createTextNode(text))
     return
   }
-
-  const parsed = []
-  for (const expression of expressions) {
-    const result = parse(expression)
-    if (result.problem || result.tree == null) {
-      setStatus(`IDS 格式无效：${expression}（${result.problem || '无法解析'}）`)
-      return
-    }
-    parsed.push(expression)
-  }
-
-  setStatus(`正在渲染 ${parsed.length} 个字形…`)
-  let missing = 0
-
-  try {
-    const draw = getRenderer()
-    for (const expression of parsed) {
-      const drawing = await draw(expression)
-      if (current !== revision) return
-
-      if (drawing.missing?.length) missing += drawing.missing.length
-      const svgText = drawingSvg(drawing, {
-        size: fontSize,
-        ink: '#111111',
-        background: null
-      })
-      lastSvgs.push(svgText)
-
-      const documentSvg = new DOMParser().parseFromString(svgText, 'image/svg+xml')
-      const svg = documentSvg.documentElement
-      if (svg.localName !== 'svg' || documentSvg.querySelector('parsererror')) {
-        throw new Error('字形 SVG 生成结果无效')
-      }
-      const node = document.importNode(svg, true)
-      node.classList.add('glyph')
-      node.setAttribute('width', String(fontSize))
-      node.setAttribute('height', String(fontSize))
-      node.style.setProperty('--glyph-size', `${fontSize}px`)
-      node.setAttribute('role', 'img')
-      node.setAttribute('aria-label', expression)
-      preview.append(node)
-    }
-
-    if (current !== revision) return
-    setStatus(missing
-      ? `完成：${parsed.length} 个字形，${missing} 个部件缺少轮廓数据`
-      : `完成：${parsed.length} 个字形 · ${fontSelect.selectedOptions[0].textContent}`)
-  } catch (error) {
-    if (current === revision) {
-      const message = error?.message || String(error)
-      setStatus(`渲染失败：${message}`)
-      console.error('[Hanify IDS render]', error)
-    }
-  }
+  const range = selection.getRangeAt(0)
+  range.deleteContents()
+  const node = document.createTextNode(text)
+  range.insertNode(node)
+  range.setStartAfter(node)
+  range.collapse(true)
+  selection.removeAllRanges()
+  selection.addRange(range)
 }
 
-function removeLastLeaf(part) {
-  if (part == null || typeof part === 'string') return { value: '', changed: Boolean(part) }
-  if (!Array.isArray(part.parts)) return { value: '', changed: false }
+function adjacentGlyph(direction) {
+  const selection = window.getSelection()
+  if (!selection?.rangeCount || !selection.isCollapsed) return null
+  const range = selection.getRangeAt(0)
+  const node = range.startContainer
+  const offset = range.startOffset
 
-  const parts = [...part.parts]
-  for (let index = parts.length - 1; index >= 0; index--) {
-    const result = removeLastLeaf(parts[index])
-    if (result.changed) {
-      if (result.value === '') parts.splice(index, 1)
-      else parts[index] = result.value
-      return { value: parts.length ? { ...part, parts } : '', changed: true }
+  if (node.nodeType === Node.TEXT_NODE) {
+    if (direction < 0 && offset === 0) {
+      const previous = node.previousSibling
+      return previous?.nodeType === Node.ELEMENT_NODE && previous.matches('[data-ids-glyph]') ? previous : null
     }
+    if (direction > 0 && offset === (node.nodeValue || '').length) {
+      const next = node.nextSibling
+      return next?.nodeType === Node.ELEMENT_NODE && next.matches('[data-ids-glyph]') ? next : null
+    }
+    return null
   }
-  return { value: '', changed: false }
+
+  const child = direction < 0 ? node.childNodes[offset - 1] : node.childNodes[offset]
+  return child?.nodeType === Node.ELEMENT_NODE && child.matches('[data-ids-glyph]') ? child : null
 }
 
-function handleRenderKeydown(event) {
-  if (event.key === 'Backspace' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
-    event.preventDefault()
-    const expressions = expressionsOf(sequence)
-    const last = expressions.at(-1)
-    if (!last) return
-
-    if (expressions.length > 1) {
-      expressions.pop()
-      setSequence(expressions.join(' '))
-      return
-    }
-
-    const parsed = parse(last, { open: true })
-    if (parsed.tree == null) {
-      setSequence('')
-      return
-    }
-    const result = removeLastLeaf(parsed.tree)
-    setSequence(result.changed
-      ? (typeof result.value === 'string' ? result.value : write(result.value))
-      : '')
-  }
-
-  if (event.key === 'Enter') {
-    event.preventDefault()
-    setSequence(sequence ? sequence + '\\n' : '')
-  }
+function removeGlyph(node) {
+  if (!node) return false
+  node.remove()
+  const value = rawFromEditor()
+  setSequence(value, { caret: selectionOffset(renderInput) })
+  return true
 }
 
-rawInput.addEventListener('input', () => setSequence(rawInput.value, false))
-renderInput.addEventListener('input', () => {
-  if (!composing) setSequence(renderInput.textContent || '')
+rawInput.addEventListener('input', () => {
+  setSequence(rawInput.value, { render: false })
+  if (mode === 'raw') {
+    const value = rawInput.value
+    renderInput.textContent = value
+  }
 })
+
+renderInput.addEventListener('input', () => {
+  if (composing) return
+  const caret = selectionOffset(renderInput)
+  setSequence(rawFromEditor(), { caret })
+})
+
 renderInput.addEventListener('compositionstart', () => { composing = true })
 renderInput.addEventListener('compositionend', () => {
   composing = false
-  setSequence(renderInput.textContent || '')
+  const caret = selectionOffset(renderInput)
+  setSequence(rawFromEditor(), { caret })
 })
-renderInput.addEventListener('keydown', handleRenderKeydown)
+
+renderInput.addEventListener('paste', event => {
+  event.preventDefault()
+  const text = event.clipboardData?.getData('text/plain') || ''
+  insertPlainText(text)
+  const caret = selectionOffset(renderInput)
+  setSequence(rawFromEditor(), { caret })
+})
+
+renderInput.addEventListener('keydown', event => {
+  if (event.key === 'Backspace') {
+    const glyph = adjacentGlyph(-1)
+    if (glyph) {
+      event.preventDefault()
+      removeGlyph(glyph)
+    }
+  } else if (event.key === 'Delete') {
+    const glyph = adjacentGlyph(1)
+    if (glyph) {
+      event.preventDefault()
+      removeGlyph(glyph)
+    }
+  }
+})
 
 rawMode.addEventListener('click', () => setMode('raw'))
 renderMode.addEventListener('click', () => setMode('render'))
@@ -210,67 +379,58 @@ renderMode.addEventListener('click', () => setMode('render'))
 fontSelect.addEventListener('change', () => {
   fontStyle = fontSelect.value
   renderer = null
-  scheduleRender()
+  scheduleRender(selectionOffset(renderInput))
 })
 
 sizeInput.addEventListener('change', () => {
   fontSize = Math.max(16, Math.min(512, Number(sizeInput.value) || 128))
   sizeInput.value = String(fontSize)
-  scheduleRender()
+  scheduleRender(selectionOffset(renderInput))
 })
 
-$('#download').addEventListener('click', () => {
-  if (!lastSvgs.length) {
-    setStatus('当前没有可下载的渲染图')
-    return
-  }
-
-  const svgText = lastSvgs.length === 1
-    ? lastSvgs[0]
-    : (() => {
-        const gap = 24
-        const width = lastSvgs.length * fontSize + (lastSvgs.length - 1) * gap
-        const inner = lastSvgs.map((svg, index) => {
-          const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml')
-          const root = parsed.documentElement
-          return root.localName === 'svg' && !parsed.querySelector('parsererror')
-            ? '<g transform="translate(' + (index * (fontSize + gap)) + ' 0)">' + root.innerHTML + '</g>'
-            : ''
-        }).join('')
-        return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${fontSize}" viewBox="0 0 ${width} ${fontSize}">${inner}</svg>`
-      })()
-
-  const url = URL.createObjectURL(new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }))
+function downloadEditorPng() {
+  const width = Math.max(1, renderInput.scrollWidth)
+  const height = Math.max(1, renderInput.scrollHeight)
+  const style = getComputedStyle(renderInput)
+  const markup = renderInput.innerHTML
+  const html = '<div xmlns="http://www.w3.org/1999/xhtml" style="box-sizing:border-box;width:' + width + 'px;min-height:' + height + 'px;padding:0;color:#111;background:#fff;font-family:' + style.fontFamily + ';font-size:' + style.fontSize + ';line-height:' + style.lineHeight + ';white-space:pre-wrap;overflow-wrap:anywhere">' + markup + '</div>'
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="' + width + '" height="' + height + '"><foreignObject width="100%" height="100%">' + html + '</foreignObject></svg>'
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }))
   const image = new Image()
   image.onload = () => {
     const canvas = document.createElement('canvas')
     const scale = 2
-    canvas.width = image.width * scale
-    canvas.height = image.height * scale
+    canvas.width = width * scale
+    canvas.height = height * scale
     const context = canvas.getContext('2d')
+    context.fillStyle = '#fff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
     context.drawImage(image, 0, 0, canvas.width, canvas.height)
     URL.revokeObjectURL(url)
-    canvas.toBlob(png => {
-      if (!png) {
+    canvas.toBlob(blob => {
+      if (!blob) {
         setStatus('PNG 导出失败')
         return
       }
-      const fileUrl = URL.createObjectURL(png)
+      const fileUrl = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = fileUrl
-      link.download = 'hanify-glyphs.png'
+      link.download = 'hanify-input.png'
       link.click()
-      URL.revokeObjectURL(fileUrl)
-      setStatus('PNG 已导出')
+      setTimeout(() => URL.revokeObjectURL(fileUrl), 1000)
+      setStatus('已导出输入区域 PNG')
     }, 'image/png')
   }
   image.onerror = () => {
     URL.revokeObjectURL(url)
-    setStatus('PNG 导出失败')
+    setStatus('PNG 导出失败：浏览器无法绘制输入区域')
   }
   image.src = url
-})
+}
 
-setSequence(sequence, false)
+$('#download').addEventListener('click', downloadEditorPng)
+
+rawInput.value = sequence
+renderInput.textContent = sequence
 setMode('render')
-if (sequence) scheduleRender()
+renderRichText()
