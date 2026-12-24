@@ -122,20 +122,45 @@ function selectedRawText() {
   return rawFromFragment(selection.getRangeAt(0).cloneContents())
 }
 
+function deleteEditorSelection(range) {
+  range.deleteContents()
+  const caret = selectionOffset(renderInput)
+  normalizeEditorDom()
+  restoreSelection(renderInput, caret)
+  setSequence(rawFromEditor(), { caret })
+}
+
 function handleEditorCopy(event, cut = false) {
   const selection = window.getSelection()
   if (!selection?.rangeCount || selection.isCollapsed) return
-  const range = selection.getRangeAt(0)
+  const range = selection.getRangeAt(0).cloneRange()
   if (!renderInput.contains(range.commonAncestorContainer)) return
-  const raw = selectedRawText()
-  event.preventDefault()
-  event.clipboardData?.setData('text/plain', raw)
-  if (cut) {
-    range.deleteContents()
-    const caret = selectionOffset(renderInput)
-    normalizeEditorDom()
-    restoreSelection(renderInput, caret)
-    setSequence(rawFromEditor(), { caret })
+
+  const raw = rawFromFragment(range.cloneContents())
+  if (!raw) return
+
+  // Prefer the synchronous clipboard payload supplied by the browser.
+  // Do not cancel the native copy unless writing the IDS text succeeded.
+  if (event.clipboardData) {
+    try {
+      event.clipboardData.setData('text/plain', raw)
+      event.preventDefault()
+      if (cut) deleteEditorSelection(range)
+      return
+    } catch (error) {
+      console.warn('[Hanify IDS clipboard]', error)
+    }
+  }
+
+  // Some mobile browser/context-menu paths expose no clipboardData.
+  // Fall back to the async Clipboard API, and only cut after it succeeds.
+  if (navigator.clipboard?.writeText) {
+    event.preventDefault()
+    navigator.clipboard.writeText(raw).then(() => {
+      if (cut) deleteEditorSelection(range)
+    }).catch(error => {
+      console.warn('[Hanify IDS clipboard]', error)
+    })
   }
 }
 
