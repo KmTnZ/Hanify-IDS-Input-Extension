@@ -11,24 +11,32 @@
   <div id="app">
     <header class="toolbar">
       <div class="toolbar-main">
-      <div class="mode" role="group" aria-label="Input mode">
-        <button id="raw-mode" type="button" aria-pressed="false">Raw</button>
-        <button id="render-mode" type="button" aria-pressed="true">Render</button>
-      </div>
-      <span class="separator" aria-hidden="true"></span>
-      <label class="control"><span>Font</span>
-        <select id="font" aria-label="Glyph font">
-          <option value="sans">Sans</option><option value="serif">Serif</option>
-          <option value="fangsong">Fangsong</option><option value="regular">Kai</option>
-        </select>
-      </label>
-      <div class="size-control" role="group" aria-label="Font size">
-        <label for="font-size">Size</label>
-        <input id="font-size" type="number" min="12" max="256" step="1" value="28" inputmode="numeric" aria-label="Font size in pixels">
-        <input id="font-size-range" type="range" min="12" max="256" step="1" value="28" aria-label="Adjust font size">
-      </div>
-      <div class="export-actions"><button id="download" type="button" title="Download the input area as PNG">PNG ↓</button><button id="download-jpg" type="button" title="Download the input area as JPG">JPG ↓</button></div>
-      <span id="export-status" role="status" aria-live="polite" hidden></span>
+        <div class="toolbar-top-row">
+          <div class="mode" role="group" aria-label="Input mode">
+            <button id="raw-mode" type="button" aria-pressed="false">Raw</button>
+            <button id="render-mode" type="button" aria-pressed="true">Render</button>
+          </div>
+          <div class="export-actions">
+            <button id="download" type="button" title="Download the input area as PNG">PNG ↓</button>
+            <button id="download-jpg" type="button" title="Download the input area as JPG">JPG ↓</button>
+          </div>
+          <span id="export-status" role="status" aria-live="polite" hidden></span>
+        </div>
+        <div class="toolbar-settings-row">
+          <div class="size-control" role="group" aria-label="Font size">
+            <label for="font-size">Size</label>
+            <input id="font-size" type="number" min="12" max="256" step="1" value="28" inputmode="numeric" aria-label="Font size in pixels">
+          </div>
+          <label class="control"><span>Font</span>
+            <select id="font" aria-label="Glyph font">
+              <option value="sans">Sans</option><option value="serif">Serif</option>
+              <option value="fangsong">Fangsong</option><option value="regular">Kai</option>
+            </select>
+          </label>
+        </div>
+        <div class="toolbar-slider-row">
+          <input id="font-size-range" type="range" min="12" max="256" step="1" value="28" aria-label="Adjust font size">
+        </div>
       </div>
       <nav class="ids-toolbar" aria-label="IDS symbols">
         <div class="ids-symbols" role="group" aria-label="Insert IDS operator">
