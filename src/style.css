@@ -99,7 +99,8 @@ input[type=number] { width: 64px; padding: 3px 5px; }
   accent-color: var(--page-fg);
   cursor: pointer;
 }
-#download { margin-left: auto; flex: 0 0 auto; }
+.export-actions { display: flex; gap: 6px; margin-left: auto; flex: 0 0 auto; }
+#download, #download-jpg { flex: 0 0 auto; }
 
 main {
   position: relative;
@@ -189,7 +190,8 @@ main {
   .mode { grid-column: 1; grid-row: 1; }
   .separator { display: none; }
   .control { grid-column: 2 / 4; grid-row: 1; justify-self: start; gap: 5px; }
-  #download { grid-column: 4; grid-row: 1; margin-left: 0; }
+  .toolbar-main .export-actions { grid-column: 4; grid-row: 1; margin-left: 0; gap: 4px; }
+  .toolbar-main #download, .toolbar-main #download-jpg { margin-left: 0; }
   .size-control {
     grid-column: 1 / -1;
     grid-row: 2;
