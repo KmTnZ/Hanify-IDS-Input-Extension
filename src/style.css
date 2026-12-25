@@ -216,25 +216,80 @@ main {
 }
 
 
-/* Two-tier toolbar: preserve the original controls above the IDS quick-input row. */
+/* Three-row toolbar: mode/export, typography settings, then size slider. */
 .toolbar {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 7px;
   padding: 8px 12px 7px;
-}
-.toolbar-main {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex: 0 0 auto;
-  min-width: 0;
-  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border);
+  background: var(--page-bg);
   font-family: Arial, sans-serif;
   font-size: 13px;
   line-height: 1.25;
+}
+.toolbar-main {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  min-width: 0;
+}
+.toolbar-top-row,
+.toolbar-settings-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.toolbar-top-row {
+  justify-content: space-between;
+  gap: 8px;
+}
+.toolbar-settings-row {
+  justify-content: flex-start;
+  gap: 18px;
+}
+.mode { display: flex; flex: 0 0 auto; gap: 4px; }
+.export-actions { display: flex; flex: 0 0 auto; gap: 6px; margin-left: auto; }
+#download, #download-jpg { flex: 0 0 auto; }
+.control {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+select { padding: 3px 5px; }
+input[type=number] { width: 64px; padding: 3px 5px; }
+.size-control {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.size-control label { white-space: nowrap; }
+.toolbar-slider-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+#font-size-range {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  accent-color: var(--page-fg);
+  cursor: pointer;
 }
 .ids-toolbar {
   display: block;
@@ -256,12 +311,7 @@ main {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-x;
 }
-.ids-symbols::-webkit-scrollbar {
-  display: none;
-}
-/* Keep horizontal swipe enabled while hiding the visual scrollbar. */
-.ids-symbols {
-}
+.ids-symbols::-webkit-scrollbar { display: none; }
 .ids-symbol {
   flex: 0 0 auto;
   min-width: 38px;
@@ -275,39 +325,22 @@ main {
 .ids-symbol:active { background: var(--soft-border); }
 
 @media (max-width: 560px) {
-  .toolbar {
-    display: flex;
-    gap: 6px;
-    padding: 7px 8px 6px;
-  }
-  .toolbar-main {
-    display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto;
-    gap: 8px;
-  }
-  .toolbar-main .mode { grid-column: 1; grid-row: 1; }
-  .toolbar-main .separator { display: none; }
-  .toolbar-main .control { grid-column: 2 / 4; grid-row: 1; justify-self: start; gap: 5px; }
-  .toolbar-main #download { grid-column: 4; grid-row: 1; margin-left: 0; }
-  .toolbar-main .size-control {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    grid-template-columns: auto 64px;
-    column-gap: 8px;
-    row-gap: 5px;
-    align-items: center;
-    min-width: 0;
-    width: 100%;
-  }
-  .toolbar-main #font-size-range { grid-column: 1 / -1; grid-row: 2; }
+  .toolbar { gap: 6px; padding: 7px 8px 6px; }
+  .toolbar-main { gap: 7px; }
+  .toolbar-settings-row { gap: 16px; }
+  .toolbar-slider-row { padding: 0 1px; }
   .ids-toolbar { padding-top: 5px; }
   .ids-symbols { gap: 5px; }
   .ids-symbol { min-width: 36px; min-height: 32px; }
+  #raw-panel { padding: 14px 12px 40px; }
+  #render-panel { padding: 14px 12px 40px; }
 }
 @media (max-width: 380px) {
+  .toolbar { gap: 6px; }
   .toolbar-main { gap: 6px; }
-  .toolbar-main button { padding: 4px 7px; }
-  .toolbar-main .control { gap: 4px; }
-  .toolbar-main .size-control { column-gap: 6px; }
-  .toolbar-main input[type=number] { width: 58px; }
+  .toolbar-settings-row { gap: 14px; }
+  button { padding: 4px 7px; }
+  .control { gap: 4px; }
+  input[type=number] { width: 58px; }
 }
+
