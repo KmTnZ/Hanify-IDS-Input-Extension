@@ -42,6 +42,16 @@ fontSelect.value = fontStyle
 sizeInput.value = String(fontSize)
 sizeRange.value = String(fontSize)
 
+// Keep only the editor's supported URL parameters when the page opens.
+// Preserve the pathname and hash, but discard unrelated query parameters.
+{
+  const cleanUrl = new URL(location.href)
+  for (const key of [...cleanUrl.searchParams.keys()]) {
+    if (!['ids', 'font', 'size'].includes(key)) cleanUrl.searchParams.delete(key)
+  }
+  history.replaceState(null, '', cleanUrl)
+}
+
 let mode = 'render'
 const initialParams = new URLSearchParams(location.search)
 let sequence = initialParams.get('ids') || ''
