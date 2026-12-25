@@ -421,6 +421,7 @@ function setMode(next) {
   rawPanel.hidden = !raw
   renderPanel.hidden = raw
   $('#download').hidden = raw
+  $('#download-jpg').hidden = raw
   rawMode.setAttribute('aria-pressed', String(raw))
   renderMode.setAttribute('aria-pressed', String(!raw))
   if (raw) {
@@ -897,7 +898,7 @@ function downloadEditorImage(format = 'png') {
     logging: false,
     useCORS: true
   }).then(canvas => new Promise((resolve, reject) => {
-    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Canvas PNG encoding returned no data')), 'image/png')
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Canvas image encoding returned no data')), isJpg ? 'image/jpeg' : 'image/png', isJpg ? 0.95 : undefined)
   })).then(blob => {
     const fileUrl = URL.createObjectURL(blob)
     const link = document.createElement('a')
