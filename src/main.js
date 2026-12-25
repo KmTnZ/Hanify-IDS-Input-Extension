@@ -33,20 +33,24 @@ const EDITOR_FONTS = {
 let mode = 'render'
 const initialParams = new URLSearchParams(location.search)
 let sequence = initialParams.get('ids') || ''
-let fontStyle = fontSelect.value
-let fontSize = Number(sizeInput.value) || 28
+let fontStyle = 'sans'
+let fontSize = 28
 let renderer = null
 let revision = 0
 let composing = false
 let renderTimer = 0
 
-// Restore typography from the URL. Unknown fonts and invalid sizes fall back
-// to the interface defaults; valid sizes are clamped to the supported range.
+// URL typography is optional. Missing or invalid values use the editor defaults.
 const requestedFont = initialParams.get('font')
-if (Object.hasOwn(EDITOR_FONTS, requestedFont)) fontStyle = requestedFont
-const requestedSize = Number(initialParams.get('size'))
-if (initialParams.has('size') && Number.isFinite(requestedSize)) {
-  fontSize = Math.max(12, Math.min(256, Math.round(requestedSize)))
+if (requestedFont && Object.hasOwn(EDITOR_FONTS, requestedFont)) {
+  fontStyle = requestedFont
+}
+const requestedSizeText = initialParams.get('size')
+if (requestedSizeText !== null && requestedSizeText.trim() !== '') {
+  const requestedSize = Number(requestedSizeText)
+  if (Number.isFinite(requestedSize)) {
+    fontSize = Math.max(12, Math.min(256, Math.round(requestedSize)))
+  }
 }
 fontSelect.value = fontStyle
 sizeInput.value = String(fontSize)
