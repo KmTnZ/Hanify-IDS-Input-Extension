@@ -30,8 +30,21 @@ const EDITOR_FONTS = {
   regular: '"AR PL KaitiM GB", serif'
 }
 
+// Restore typography from the URL. Unknown fonts and invalid sizes fall back
+// to the interface defaults; valid sizes are clamped to the supported range.
+const requestedFont = initialParams.get('font')
+if (Object.hasOwn(EDITOR_FONTS, requestedFont)) fontStyle = requestedFont
+const requestedSize = Number(initialParams.get('size'))
+if (initialParams.has('size') && Number.isFinite(requestedSize)) {
+  fontSize = Math.max(12, Math.min(256, Math.round(requestedSize)))
+}
+fontSelect.value = fontStyle
+sizeInput.value = String(fontSize)
+sizeRange.value = String(fontSize)
+
 let mode = 'render'
-let sequence = new URLSearchParams(location.search).get('ids') || ''
+const initialParams = new URLSearchParams(location.search)
+let sequence = initialParams.get('ids') || ''
 let fontStyle = fontSelect.value
 let fontSize = Number(sizeInput.value) || 28
 let renderer = null
@@ -57,6 +70,8 @@ function syncAddress() {
   const url = new URL(location.href)
   if (sequence) url.searchParams.set('ids', sequence)
   else url.searchParams.delete('ids')
+  url.searchParams.set('font', fontStyle)
+  url.searchParams.set('size', String(fontSize))
   history.replaceState(null, '', url)
 }
 
@@ -741,8 +756,10 @@ colorScheme.addEventListener?.('change', () => {
 })
 
 fontSelect.addEventListener('change', () => {
-  fontStyle = fontSelect.value
+  fontStyle = Object.hasOwn(EDITOR_FONTS, fontSelect.value) ? fontSelect.value : 'sans'
+  fontSelect.value = fontStyle
   renderer = null
+  syncAddress()
   applyEditorTypography()
   scheduleRender(selectionOffset(renderInput))
 })
@@ -753,6 +770,7 @@ function updateFontSize(value, { commit = false } = {}) {
   fontSize = Math.max(12, Math.min(256, Math.round(parsed)))
   sizeRange.value = String(fontSize)
   if (commit) sizeInput.value = String(fontSize)
+  syncAddress()
   applyEditorTypography()
   scheduleRender(selectionOffset(renderInput))
 }
