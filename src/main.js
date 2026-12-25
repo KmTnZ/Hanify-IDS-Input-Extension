@@ -30,6 +30,16 @@ const EDITOR_FONTS = {
   regular: '"AR PL KaitiM GB", serif'
 }
 
+let mode = 'render'
+const initialParams = new URLSearchParams(location.search)
+let sequence = initialParams.get('ids') || ''
+let fontStyle = fontSelect.value
+let fontSize = Number(sizeInput.value) || 28
+let renderer = null
+let revision = 0
+let composing = false
+let renderTimer = 0
+
 // Restore typography from the URL. Unknown fonts and invalid sizes fall back
 // to the interface defaults; valid sizes are clamped to the supported range.
 const requestedFont = initialParams.get('font')
@@ -51,16 +61,6 @@ sizeRange.value = String(fontSize)
   }
   history.replaceState(null, '', cleanUrl)
 }
-
-let mode = 'render'
-const initialParams = new URLSearchParams(location.search)
-let sequence = initialParams.get('ids') || ''
-let fontStyle = fontSelect.value
-let fontSize = Number(sizeInput.value) || 28
-let renderer = null
-let revision = 0
-let composing = false
-let renderTimer = 0
 
 function applyEditorTypography() {
   const family = EDITOR_FONTS[fontStyle] || EDITOR_FONTS.sans
