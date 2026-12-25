@@ -768,8 +768,12 @@ sizeRange.addEventListener('input', () => {
   updateFontSize(sizeRange.value, { commit: true })
 })
 
-function downloadEditorPng() {
+function downloadEditorImage(format = 'png') {
   const style = getComputedStyle(renderInput)
+  const isJpg = format === 'jpg'
+  const darkTheme = colorScheme.matches
+  const exportInk = isJpg ? (darkTheme ? '#fff' : '#000') : '#000'
+  const exportBackground = isJpg ? (darkTheme ? '#000' : '#fff') : 'transparent'
   const box = renderInput.getBoundingClientRect()
   const availableWidth = Math.max(1, renderInput.clientWidth)
   // A Range over the editor can omit non-editable SVG glyphs on mobile
@@ -847,29 +851,29 @@ function downloadEditorPng() {
   clone.style.setProperty('overflow', 'visible')
   clone.style.setProperty('white-space', 'pre-wrap')
   // PNG export is theme-independent: all glyphs and text are solid black.
-  clone.style.setProperty('color', '#000')
+  clone.style.setProperty('color', exportInk)
   clone.style.setProperty('background', 'transparent')
   // Override copied theme colors throughout the export clone, including
   // nested spans, so every text run is black regardless of editor theme.
   for (const element of [clone, ...clone.querySelectorAll('*')]) {
-    element.style.setProperty('color', '#000', 'important')
-    element.style.setProperty('-webkit-text-fill-color', '#000', 'important')
+    element.style.setProperty('color', exportInk, 'important')
+    element.style.setProperty('-webkit-text-fill-color', exportInk, 'important')
   }
   // SVG paint is independent of CSS text color; normalize each glyph's
   // painted shapes while preserving intentionally unpainted geometry.
   for (const svg of clone.querySelectorAll('[data-ids-glyph] svg')) {
-    svg.style.setProperty('color', '#000')
-    svg.setAttribute('fill', '#000')
+    svg.style.setProperty('color', exportInk)
+    svg.setAttribute('fill', exportInk)
     for (const shape of svg.querySelectorAll('path, rect, circle, ellipse, polygon, polyline')) {
       const fill = shape.getAttribute('fill')
       if (fill !== 'none') {
-        shape.setAttribute('fill', '#000')
-        shape.style.setProperty('fill', '#000')
+        shape.setAttribute('fill', exportInk)
+        shape.style.setProperty('fill', exportInk)
       }
       const stroke = shape.getAttribute('stroke')
       if (stroke && stroke !== 'none') {
-        shape.setAttribute('stroke', '#000')
-        shape.style.setProperty('stroke', '#000')
+        shape.setAttribute('stroke', exportInk)
+        shape.style.setProperty('stroke', exportInk)
       }
     }
   }
@@ -882,10 +886,11 @@ function downloadEditorPng() {
   content.style.cssText = 'position:absolute;left:' + (box.left - cropLeft) + 'px;top:' + (box.top - cropTop) + 'px;width:' + availableWidth + 'px;height:' + height + 'px;overflow:visible'
   content.append(clone)
   exportRoot.append(content)
+  exportRoot.style.background = exportBackground
   document.body.append(exportRoot)
 
   html2canvas(exportRoot, {
-    backgroundColor: null,
+    backgroundColor: isJpg ? exportBackground : null,
     scale: 2,
     width,
     height,
@@ -897,19 +902,19 @@ function downloadEditorPng() {
     const fileUrl = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = fileUrl
-    link.download = 'hanify-input.png'
-    link.textContent = 'Download PNG'
+    link.download = isJpg ? 'hanify-input.jpg' : 'hanify-input.png'
+    link.textContent = isJpg ? 'Download JPG' : 'Download PNG'
     link.style.cssText = 'position:fixed;left:12px;bottom:56px;z-index:9999;padding:10px 14px;background:#111;color:#fff;border:1px solid #111;font:14px Arial,sans-serif'
     document.body.append(link)
     link.click()
-    setExportStatus('PNG created. Tap Download PNG if needed.')
+    setExportStatus((isJpg ? 'JPG' : 'PNG') + ' created. Tap Download ' + (isJpg ? 'JPG' : 'PNG') + ' if needed.')
     setTimeout(() => {
       link.remove()
       URL.revokeObjectURL(fileUrl)
     }, 15000)
   }).catch(error => {
-    console.error('[Hanify PNG export]', error)
-    setExportStatus('PNG export failed: ' + (error?.message || 'unknown error'))
+    console.error('[Hanify image export]', error)
+    setExportStatus((isJpg ? 'JPG' : 'PNG') + ' export failed: ' + (error?.message || 'unknown error'))
   }).finally(() => {
     exportRoot.remove()
   })
@@ -931,13 +936,13 @@ function setExportStatus(message) {
   }, 6000)
 }
 
-function exportCurrentInputPng() {
+function exportCurrentInput(format = 'png') {
   // Give immediate feedback in the trusted click handler, then render.
   setExportStatus('Preparing…')
   try {
     requestAnimationFrame(() => {
       try {
-        downloadEditorPng()
+        downloadEditorImage(format)
       } catch (error) {
         console.error('PNG export failed:', error)
         setExportStatus('Export failed')
@@ -949,7 +954,8 @@ function exportCurrentInputPng() {
   }
 }
 
-$('#download').addEventListener('click', exportCurrentInputPng)
+$('#download').addEventListener('click', () => exportCurrentInput('png'))
+$('#download-jpg').addEventListener('click', () => exportCurrentInput('jpg'))
 
 rawInput.value = sequence
 renderInput.textContent = sequence
